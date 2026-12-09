@@ -23,7 +23,7 @@
 
 <p align="center">
   <a href="https://github.com/Manan-Khanna05/zipagent/releases/latest">
-    <video src="https://github.com/Manan-Khanna05/zipagent/raw/main/docs/media/zipagent-demo.mp4" width="720" autoplay loop muted playsinline alt="ZipAgent extracts the last part of the archive, then cuts it off the archive file, so the disk never holds the archive and all the files at once"></video>
+    <img src="docs/media/zipagent-demo.gif" width="720" alt="ZipAgent extracts the last part of the archive, then cuts it off the archive file, so the disk never holds the archive and all the files at once" />
   </a>
 </p>
 
