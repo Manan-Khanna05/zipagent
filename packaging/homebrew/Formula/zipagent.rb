@@ -34,9 +34,9 @@ class Zipagent < Formula
 
   def install
     bin.install "zipagent"
-    bin.install_symlink "zipagent" => "hz"
+    bin.install_symlink "zipagent" => "za"
     man1.install "man/zipagent.1"
-    man1.install_symlink "zipagent.1" => "hz.1"
+    man1.install_symlink "zipagent.1" => "za.1"
     bash_completion.install "completions/zipagent.bash" => "zipagent"
     zsh_completion.install "completions/_zipagent"
     fish_completion.install "completions/zipagent.fish"
@@ -49,7 +49,7 @@ class Zipagent < Formula
     (testpath/"hello.txt").write "hatched\n"
     system "tar", "-cf", "test.tar", "hello.txt"
     rm "hello.txt"
-    system bin/"hz", "extract", "--yes", "--keep-free", "0", "test.tar"
+    system bin/"za", "extract", "--yes", "--keep-free", "0", "test.tar"
     assert_equal "hatched\n", (testpath/"test/hello.txt").read
     refute_path_exists testpath/"test.tar"
   end

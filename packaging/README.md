@@ -7,11 +7,11 @@ runs, so any step can be repeated by hand.
 | Download | Contents | Built with | On |
 |---|---|---|---|
 | `zipagent-<arch>-<os>.tar.gz`, `zipagent-x86_64-windows.zip` | The CLI, man page, completions | `cargo build`, `tar`, `7z` | Each OS |
-| `ZipAgent-x64-setup.exe` | App, CLI (`zipagent.exe` and `hz.exe`) | [Inno Setup 6](https://jrsoftware.org/isinfo.php) | Windows |
+| `ZipAgent-x64-setup.exe` | App, CLI (`zipagent.exe` and `za.exe`) | [Inno Setup 6](https://jrsoftware.org/isinfo.php) | Windows |
 | `ZipAgent-x64.msi` | The same as the setup | [WiX Toolset 5](https://wixtoolset.org) | Windows |
 | `ZipAgent-x64-portable.zip` | The setup's files, nothing to install; the app adds the right-click menu from Settings | `7z` | Windows |
 | `ZipAgent-aarch64.dmg`, `ZipAgent-x86_64.dmg` | `ZipAgent.app`, with the CLI and man page inside | `hdiutil`, `codesign`, [dmgbuild](https://dmgbuild.readthedocs.io) | macOS |
-| `zipagent_amd64.deb`, `zipagent_arm64.deb`, `zipagent-x86_64.rpm` | App, CLI, `hz` link, man pages, completions, menu entry, icons | [nfpm](https://nfpm.goreleaser.com) | Ubuntu 22.04 (x86_64 and arm64) |
+| `zipagent_amd64.deb`, `zipagent_arm64.deb`, `zipagent-x86_64.rpm` | App, CLI, `za` link, man pages, completions, menu entry, icons | [nfpm](https://nfpm.goreleaser.com) | Ubuntu 22.04 (x86_64 and arm64) |
 | `ZipAgent-x86_64.AppImage` | App | [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy), [appimagetool](https://github.com/AppImage/appimagetool) | Ubuntu 22.04 |
 | PyPI `zipagent` wheels and sdist (not on the releases page) | The CLI | [maturin](https://www.maturin.rs); see [PyPI](#pypi) | Each OS |
 
@@ -78,11 +78,11 @@ dist/pkg/zipagent man | gzip -9n > dist/pkg/zipagent.1.gz
 dist/pkg/zipagent completions bash > dist/pkg/completions/zipagent.bash
 dist/pkg/zipagent completions zsh > dist/pkg/completions/_zipagent
 dist/pkg/zipagent completions fish > dist/pkg/completions/zipagent.fish
-ln -s zipagent dist/pkg/hz
-dist/pkg/hz completions bash > dist/pkg/completions/hz.bash
-dist/pkg/hz completions zsh > dist/pkg/completions/_hz
-dist/pkg/hz completions fish > dist/pkg/completions/hz.fish
-rm dist/pkg/hz
+ln -s zipagent dist/pkg/za
+dist/pkg/za completions bash > dist/pkg/completions/za.bash
+dist/pkg/za completions zsh > dist/pkg/completions/_za
+dist/pkg/za completions fish > dist/pkg/completions/za.fish
+rm dist/pkg/za
 ZIPAGENT_VERSION=0.1.0 ZIPAGENT_ARCH=amd64 nfpm package -f packaging/linux/nfpm.yaml -p deb -t dist/zipagent_amd64.deb
 ZIPAGENT_VERSION=0.1.0 ZIPAGENT_ARCH=arm64 nfpm package -f packaging/linux/nfpm.yaml -p deb -t dist/zipagent_arm64.deb
 ZIPAGENT_VERSION=0.1.0 ZIPAGENT_ARCH=amd64 nfpm package -f packaging/linux/nfpm.yaml -p rpm -t dist/zipagent-x86_64.rpm
@@ -97,10 +97,10 @@ tarball, so the packages' only real dependency is the app's C library.
 Debian Trixie it also validates the installed desktop entry, AppStream
 metadata and `lintian` checks after installing test tools.
 
-Both packages install to `/usr`: `zipagent`, `hz` (a link to it) and
-`zipagent-gui` in `/usr/bin`, `zipagent.1.gz` and `hz.1.gz` so
-`man zipagent` and `man hz` work, bash, zsh and fish completions for both
-`zipagent` and `hz`, the desktop entry, AppStream metadata and icons. They
+Both packages install to `/usr`: `zipagent`, `za` (a link to it) and
+`zipagent-gui` in `/usr/bin`, `zipagent.1.gz` and `za.1.gz` so
+`man zipagent` and `man za` work, bash, zsh and fish completions for both
+`zipagent` and `za`, the desktop entry, AppStream metadata and icons. They
 don't add the right-click menu: that lives in each user's home, and a
 package runs as root, so the app turns it on.
 
@@ -132,7 +132,7 @@ packaging\windows\test-setup.ps1 dist\ZipAgent-x64-setup.exe
 The setup installs for the current user to
 `%LOCALAPPDATA%\Programs\ZipAgent`, the folder `install.ps1` uses, with no
 admin prompt. It adds a Start menu entry, an entry in Settings > Apps that
-uninstalls it, `hz.exe` as a copy of `zipagent.exe`, the folder on the user
+uninstalls it, `za.exe` as a copy of `zipagent.exe`, the folder on the user
 PATH, and ZipAgent under "Open with" for .zip, .7z, .tar, .tgz, .gz, .001,
 .rar and .r00 files. It runs `zipagent-gui --register-shell` after
 installing and `zipagent-gui --unregister-shell` before uninstalling.
@@ -155,7 +155,7 @@ packaging\windows\test-msi.ps1 dist\ZipAgent-x64.msi dist\ZipAgent-x64-setup.exe
 
 `windows/zipagent.wxs` installs the same files to the same folder as the
 setup, for the current user and without an admin prompt (`Scope="perUser"`):
-`zipagent-gui.exe`, `zipagent.exe`, `hz.exe`, the PowerShell completion
+`zipagent-gui.exe`, `zipagent.exe`, `za.exe`, the PowerShell completion
 script, the README and the three licenses. It adds the Start menu shortcut,
 the folder to the user PATH, the same "Open with" keys as the setup, and an
 entry in Settings > Apps with the icon and links to zipagent.dev and the
@@ -184,7 +184,7 @@ zip has to be added there too.
 
 The release workflow can sign everything Windows runs with Authenticode:
 `zipagent.exe` and `zipagent-gui.exe` right after the build, so the zip,
-the setup and the MSI all carry signed copies (`hz.exe` is a copy of
+the setup and the MSI all carry signed copies (`za.exe` is a copy of
 `zipagent.exe`), then the setup and the MSI once they are built. The setup's
 uninstaller is signed with the programs: Inno Setup writes it unsigned
 first, and the setup is built with the signed copy (see `build-setup.ps1`).
@@ -306,7 +306,7 @@ The CLI and its man page are inside the app. To use them from a terminal:
 ```sh
 sudo mkdir -p /usr/local/bin /usr/local/share/man/man1
 sudo ln -sf /Applications/ZipAgent.app/Contents/MacOS/zipagent /usr/local/bin/zipagent
-sudo ln -sf /Applications/ZipAgent.app/Contents/MacOS/zipagent /usr/local/bin/hz
+sudo ln -sf /Applications/ZipAgent.app/Contents/MacOS/zipagent /usr/local/bin/za
 sudo ln -sf /Applications/ZipAgent.app/Contents/Resources/man/man1/zipagent.1 /usr/local/share/man/man1/zipagent.1
 ```
 
@@ -426,7 +426,7 @@ zipagent`) puts the `zipagent` command on PATH. `pyproject.toml` at the root
 of the repository has maturin build the CLI crate as a plain program inside
 a wheel (`bindings = "bin"`), with the `rar` feature and the version from
 Cargo; there is no Python module. The wheel holds `zipagent` and the three
-license files; not `hz`, the man page or the completions, which
+license files; not `za`, the man page or the completions, which
 `zipagent man` and `zipagent completions <shell>` print.
 
 The release workflow builds, on every run:
@@ -512,13 +512,13 @@ feature, since UnRAR's license is not a free software license.
 
 | Folder | Package | Installs |
 |---|---|---|
-| `aur/zipagent-bin/` | AUR `zipagent-bin`, x86_64 | CLI, `hz`, app, man pages, completions, menu entry, icons, licenses. The CLI is the static tarball build, the app comes from the .deb |
+| `aur/zipagent-bin/` | AUR `zipagent-bin`, x86_64 | CLI, `za`, app, man pages, completions, menu entry, icons, licenses. The CLI is the static tarball build, the app comes from the .deb |
 | `aur/zipagent/` | AUR `zipagent`, x86_64 and aarch64 | The same files, built from source with `cargo build --release` |
 | `winget/manifests/x/MananKhanna/ZipAgent/<version>/` | winget `MananKhanna.ZipAgent` | `ZipAgent-x64-setup.exe`, per user, silent. Not the MSI yet: see below |
-| `homebrew/Formula/zipagent.rb` | tap formula, macOS and Linux, arm64 and x86_64 | CLI, `hz`, man pages, completions, from the tarballs |
-| `homebrew/Casks/zipagent.rb` | tap cask, macOS | `ZipAgent.app` from the dmg, plus the CLI, `hz` and man page inside it |
+| `homebrew/Formula/zipagent.rb` | tap formula, macOS and Linux, arm64 and x86_64 | CLI, `za`, man pages, completions, from the tarballs |
+| `homebrew/Casks/zipagent.rb` | tap cask, macOS | `ZipAgent.app` from the dmg, plus the CLI, `za` and man page inside it |
 | `homebrew/core/zipagent.rb` | for a later homebrew-core pull request | CLI built from source |
-| `scoop/zipagent.json` | Scoop | CLI and `hz` from `zipagent-x86_64-windows.zip` |
+| `scoop/zipagent.json` | Scoop | CLI and `za` from `zipagent-x86_64-windows.zip` |
 | `chocolatey/` | Chocolatey `zipagent` | `ZipAgent-x64-setup.exe`, per user, silent. See [chocolatey/README.md](chocolatey/README.md) |
 | `flatpak/` | Flathub `io.github.manankhanna.zipagent`, x86_64 and aarch64 | App and CLI, built from source, no RAR. See [flatpak/README.md](flatpak/README.md) |
 | `snap/` | Snap Store `zipagent`, amd64 and arm64 | App and CLI, built from source, no RAR. See [snap/README.md](snap/README.md) |

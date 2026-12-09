@@ -59,7 +59,7 @@
     readBytes: (b) => `本页只读取了文件头：共 ${b}。没有上传任何内容。`,
     normal: '普通解压（保留压缩包）',
     temp: '先解压到临时文件夹的工具',
-    hz: 'ZipAgent 就地解压',
+    za: 'ZipAgent 就地解压',
     needs: (x) => `需要 ${x} 可用空间`,
     about: (x) => `约需 ${x} 可用空间`,
     sparseTar: '这个 tar 包含稀疏文件，ZipAgent 不支持稀疏文件。请运行 zipagent check 查看它的结果。',
@@ -109,7 +109,7 @@
     readBytes: (b) => `The page read only the headers: ${b} in all. Nothing was uploaded.`,
     normal: 'Normal extraction (keep the archive)',
     temp: 'A tool that extracts to a temp folder first',
-    hz: 'ZipAgent in place',
+    za: 'ZipAgent in place',
     needs: (x) => `Needs ${x} free`,
     about: (x) => `Needs about ${x} free`,
     sparseTar: 'This tar holds a sparse file, which ZipAgent does not support. Run zipagent check to see what it reports.',
@@ -848,46 +848,46 @@
 
     const normal = known ? a.units.reduce((s, u) => s + onDisk(u.size), 0) : contents;
     const temp = 2 * normal;
-    let hz = null;
+    let za = null;
     const hzNotes = [];
     if (a.refuse === 'links') {
       hzNotes.push(S.linksRar);
     } else if (a.refuse === 'sparse') {
       hzNotes.push(S.sparseTar);
     } else if (!same) {
-      hz = known ? normal + Math.max(0, a.top - a.tailStart) : normal;
+      za = known ? normal + Math.max(0, a.top - a.tailStart) : normal;
       hzNotes.push(S.hzOther);
     } else if (a.format === 'ctar') {
       if (!punch) {
-        hz = contents;
+        za = contents;
         hzNotes.push(S.hzCtarFat);
       } else {
         hzNotes.push(S.hzCtar);
       }
     } else if (is7z) {
-      hz = contents + Math.max(0, a.top - a.tailStart);
+      za = contents + Math.max(0, a.top - a.tailStart);
       hzNotes.push(S.hz7z);
     } else if (!known) {
       hzNotes.push(S.exact);
     } else if (a.refuse === 'solid') {
-      hz = normal;
+      za = normal;
       hzNotes.push(S.solidRar);
     } else {
-      hz = inPlace(a, margin);
+      za = inPlace(a, margin);
       hzNotes.push(S.peakHz);
       if (punch) {
         const whole = inPlace(a, null);
-        if (whole > hz) hzNotes.push(S.hzStream(size(whole)));
+        if (whole > za) hzNotes.push(S.hzStream(size(whole)));
       }
     }
     hzNotes.push(S.reserve);
 
-    const scale = Math.max(normal, temp, hz || 0, free || 0, 1);
+    const scale = Math.max(normal, temp, za || 0, free || 0, 1);
     // Even an exact 7z total leaves per-file allocation and solid blocks unknown.
     const showVerdict = !is7z;
     const normalBar = bar(S.normal, normal, is7z ? S.about : S.needs, [S.peakNormal(size(a.top), size(normal))], free, scale, false, 'normal', showVerdict);
     const tempBar = bar(S.temp, temp, S.about, [S.peakTemp(size(a.top), size(normal))], free, scale, false, 'temp', showVerdict);
-    const hzBar = bar(S.hz, hz, S.about, hzNotes, free, scale, true, 'hz', showVerdict);
+    const hzBar = bar(S.za, za, S.about, hzNotes, free, scale, true, 'za', showVerdict);
     const bars = el('div', 'space-bars');
     bars.append(normalBar, tempBar, hzBar);
     nodes.push(bars);
@@ -896,7 +896,7 @@
     nodes.push(el('p', 'space-read', S.readBytes(size(a.bytes))));
     // The live region gets one short line: the summary and ZipAgent's figure.
     const hzLine = hzBar.querySelector('.space-need');
-    const summary = `${nodes[0].textContent} ${S.hz}${zh ? '：' : ': '}${hzLine ? hzLine.textContent : hzNotes[0]}`;
+    const summary = `${nodes[0].textContent} ${S.za}${zh ? '：' : ': '}${hzLine ? hzLine.textContent : hzNotes[0]}`;
     show(nodes, is7z ? `${summary}${zh ? '。' : '. '}${S.sevenZVerdict}` : summary);
   }
 

@@ -396,8 +396,8 @@ fn run(mut command: Command) -> Result<u8> {
             }
         }
         Command::Completions { shell } => {
-            // Named after however we were called, so `hz completions bash`
-            // completes the `hz` alias.
+            // Named after however we were called, so `za completions bash`
+            // completes the `za` alias.
             let name = std::env::args_os()
                 .next()
                 .and_then(|a| {
@@ -405,7 +405,7 @@ fn run(mut command: Command) -> Result<u8> {
                         .file_stem()
                         .map(|s| s.to_string_lossy().into_owned())
                 })
-                .filter(|n| n == "hz")
+                .filter(|n| n == "za")
                 .unwrap_or_else(|| "zipagent".into());
             clap_complete::generate(shell, &mut Cli::command(), name, &mut io::stdout());
             Ok(0)

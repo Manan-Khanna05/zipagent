@@ -36,13 +36,13 @@ Write-Host "version info: $($info.ProductName) $($info.ProductVersion) ($($info.
 
 Write-Host 'install'
 Run $Setup $quiet
-foreach ($f in 'zipagent-gui.exe', 'zipagent.exe', 'hz.exe', 'zipagent-completion.ps1', 'unins000.exe') {
+foreach ($f in 'zipagent-gui.exe', 'zipagent.exe', 'za.exe', 'zipagent-completion.ps1', 'unins000.exe') {
     if (-not (Test-Path (Join-Path $dir $f))) { throw "$f is missing" }
 }
 # A signed build installs only signed programs, the uninstaller included
 # (SignedUninstaller in zipagent.iss).
 if ($env:SIGNER) {
-    foreach ($f in 'zipagent-gui.exe', 'zipagent.exe', 'hz.exe', 'unins000.exe') {
+    foreach ($f in 'zipagent-gui.exe', 'zipagent.exe', 'za.exe', 'unins000.exe') {
         Assert-Signed (Join-Path $dir $f)
     }
 }
@@ -56,8 +56,8 @@ if ((Get-ItemProperty $openWith).PSObject.Properties.Name -notcontains 'ZipAgent
 $version = & (Join-Path $dir 'zipagent.exe') --version
 if ($LASTEXITCODE) { throw 'the installed zipagent.exe does not run' }
 Write-Host $version
-& (Join-Path $dir 'hz.exe') --version | Out-Host
-if ($LASTEXITCODE) { throw 'the installed hz.exe does not run' }
+& (Join-Path $dir 'za.exe') --version | Out-Host
+if ($LASTEXITCODE) { throw 'the installed za.exe does not run' }
 if ($entry.DisplayVersion -ne ($version -split ' ')[1]) { throw 'Apps and features shows a different version from the program' }
 python .github/scripts/smoke.py (Join-Path $dir 'zipagent.exe')
 if ($LASTEXITCODE) { throw 'the smoke test failed on the installed zipagent.exe' }

@@ -22,7 +22,7 @@ cask "zipagent" do
 
   app "ZipAgent.app"
   binary "#{appdir}/ZipAgent.app/Contents/MacOS/zipagent"
-  binary "#{appdir}/ZipAgent.app/Contents/MacOS/zipagent", target: "hz"
+  binary "#{appdir}/ZipAgent.app/Contents/MacOS/zipagent", target: "za"
   manpage "#{appdir}/ZipAgent.app/Contents/Resources/man/man1/zipagent.1"
 
   # The Finder Quick Actions live outside the app and would stay in Finder,

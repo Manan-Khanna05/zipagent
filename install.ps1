@@ -87,23 +87,23 @@ try {
         Write-Host "Added $Dir to your PATH. New terminals pick it up automatically."
     }
 
-    # `hz` is the short name, unless some other program already answers to it.
-    $hz = Join-Path $Dir 'hz.exe'
-    $otherHz = Get-Command hz -ErrorAction SilentlyContinue | Where-Object { $_.Source -ne $hz }
+    # `za` is the short name, unless some other program already answers to it.
+    $za = Join-Path $Dir 'za.exe'
+    $otherHz = Get-Command za -ErrorAction SilentlyContinue | Where-Object { $_.Source -ne $za }
     if ($otherHz) {
         # It's a copy, not a link as on Unix, so one an earlier install left
         # would stay at that version once the other program is gone.
-        Remove-Item -Force $hz -ErrorAction SilentlyContinue
-        Write-Host "Skipping the short name hz: $($otherHz.Source) already uses it."
+        Remove-Item -Force $za -ErrorAction SilentlyContinue
+        Write-Host "Skipping the short name za: $($otherHz.Source) already uses it."
     } else {
-        Copy-Item -Force (Join-Path $Dir 'zipagent.exe') $hz
+        Copy-Item -Force (Join-Path $Dir 'zipagent.exe') $za
     }
 
     $version = & (Join-Path $Dir 'zipagent.exe') --version
     Write-Host ''
     Write-Host "$version installed." -ForegroundColor Green
-    if (Test-Path $hz) {
-        Write-Host 'Try: zipagent check some-archive.zip (or the short name: hz check some-archive.zip)'
+    if (Test-Path $za) {
+        Write-Host 'Try: zipagent check some-archive.zip (or the short name: za check some-archive.zip)'
     } else {
         Write-Host 'Try: zipagent check some-archive.zip'
     }

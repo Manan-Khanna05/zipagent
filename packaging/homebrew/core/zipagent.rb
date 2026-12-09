@@ -1,7 +1,7 @@
 # For homebrew-core, which takes only formulae built from source, and only
 # once the repository and the homepage are 30 days old (2026-11-23). Only
 # the command line tool: the desktop app stays a cask in manan-khanna/tap. No
-# `hz` symlink: homebrew-core's `hz` formula already owns bin/hz. Checked
+# `za` symlink: homebrew-core's `za` formula already owns bin/za. Checked
 # with `brew audit --strict --online`, `brew style`, a source build and
 # `brew test` (Homebrew 7.0.11, 2026-10-30).
 class Zipagent < Formula

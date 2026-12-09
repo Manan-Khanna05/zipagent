@@ -119,7 +119,7 @@ Download from the [latest release](https://github.com/manan-khanna/zipagent/rele
 | Fedora, openSUSE | [`zipagent-x86_64.rpm`](https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent-x86_64.rpm) |
 | Any Linux | [`ZipAgent-x86_64.AppImage`](https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.AppImage) |
 
-The installers also put the `zipagent` command (and its short name `hz`) on your `PATH`. From 0.1.12 the macOS app, the dmg and the command line tool are signed with a Developer ID and notarized by Apple, so they open without a warning beyond the usual question about an app downloaded from the internet (macOS 11 or later). The first update from an earlier build may ask once more for access to protected folders, because the signature changed. The Windows installers are not code-signed yet: choose **More info**, then **Run anyway**.
+The installers also put the `zipagent` command (and its short name `za`) on your `PATH`. From 0.1.12 the macOS app, the dmg and the command line tool are signed with a Developer ID and notarized by Apple, so they open without a warning beyond the usual question about an app downloaded from the internet (macOS 11 or later). The first update from an earlier build may ask once more for access to protected folders, because the signature changed. The Windows installers are not code-signed yet: choose **More info**, then **Run anyway**.
 
 ### Right-click menu on macOS
 
@@ -149,7 +149,7 @@ Windows, in PowerShell:
 irm https://raw.githubusercontent.com/manan-khanna/zipagent/main/install.ps1 | iex
 ```
 
-Both download the build for your machine from the latest release, check it against its published SHA-256 checksum, and install `zipagent` and `hz` for your user only, with the man page and shell completions. No root or administrator rights.
+Both download the build for your machine from the latest release, check it against its published SHA-256 checksum, and install `zipagent` and `za` for your user only, with the man page and shell completions. No root or administrator rights.
 
 Every release file from 0.1.3 on carries signed build provenance. To check that a download really was built from this repository by its release workflow, wherever you got it:
 

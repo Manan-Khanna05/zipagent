@@ -11,7 +11,7 @@ fail() {
 }
 
 zipagent --version
-hz --version
+za --version
 # Proves the desktop app's shared libraries are all there, which the
 # package's dependencies have to guarantee. Needs no display.
 zipagent-gui --help >/dev/null || fail "zipagent-gui does not start"
@@ -19,9 +19,9 @@ zipagent-gui --help >/dev/null || fail "zipagent-gui does not start"
 for f in \
     /usr/share/man/man1/zipagent.1.gz \
     /usr/share/bash-completion/completions/zipagent \
-    /usr/share/bash-completion/completions/hz \
+    /usr/share/bash-completion/completions/za \
     /usr/share/fish/vendor_completions.d/zipagent.fish \
-    /usr/share/fish/vendor_completions.d/hz.fish \
+    /usr/share/fish/vendor_completions.d/za.fish \
     /usr/share/applications/io.github.manankhanna.zipagent.desktop \
     /usr/share/metainfo/io.github.manankhanna.zipagent.metainfo.xml \
     /usr/share/icons/hicolor/48x48/apps/io.github.manankhanna.zipagent.png \
@@ -30,8 +30,8 @@ for f in \
 done
 [ -s /usr/share/zsh/vendor-completions/_zipagent ] || [ -s /usr/share/zsh/site-functions/_zipagent ] ||
     fail "no zsh completion"
-[ -s /usr/share/zsh/vendor-completions/_hz ] || [ -s /usr/share/zsh/site-functions/_hz ] ||
-    fail "no hz zsh completion"
+[ -s /usr/share/zsh/vendor-completions/_za ] || [ -s /usr/share/zsh/site-functions/_za ] ||
+    fail "no za zsh completion"
 # UnRAR's license has to travel with the code compiled from it.
 [ -s /usr/share/doc/zipagent/LICENSE-UNRAR ] || [ -s /usr/share/licenses/zipagent/LICENSE-UNRAR ] ||
     fail "LICENSE-UNRAR is missing"
@@ -40,7 +40,7 @@ done
 
 gzip -t /usr/share/man/man1/zipagent.1.gz
 gzip -dc /usr/share/man/man1/zipagent.1.gz | grep -q '^\.TH' || fail "zipagent.1.gz is not a man page"
-[ "$(readlink /usr/share/man/man1/hz.1.gz)" = zipagent.1.gz ] || fail "hz.1.gz does not point at zipagent.1.gz"
-[ "$(readlink /usr/bin/hz)" = zipagent ] || fail "/usr/bin/hz does not point at zipagent"
+[ "$(readlink /usr/share/man/man1/za.1.gz)" = zipagent.1.gz ] || fail "za.1.gz does not point at zipagent.1.gz"
+[ "$(readlink /usr/bin/za)" = zipagent ] || fail "/usr/bin/za does not point at zipagent"
 
 echo "check-installed: everything is in place"

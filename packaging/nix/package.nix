@@ -36,10 +36,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     "rar"
   ];
 
-  # Upstream's own installers also put the short name `hz` on PATH.
+  # Upstream's own installers also put the short name `za` on PATH.
   postInstall =
     ''
-      ln -s zipagent $out/bin/hz
+      ln -s zipagent $out/bin/za
     ''
     + lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
       installShellCompletion --cmd zipagent \

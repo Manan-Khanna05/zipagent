@@ -61,7 +61,7 @@
       <File Id="ZipAgentCli" Source="$(var.Payload)\zipagent.exe" KeyPath="no" />
       <!-- The short name for the CLI. A copy, since Windows has no symlinks
            without developer mode. -->
-      <File Id="Hz" Source="$(var.Payload)\zipagent.exe" Name="hz.exe" KeyPath="no" />
+      <File Id="Hz" Source="$(var.Payload)\zipagent.exe" Name="za.exe" KeyPath="no" />
       <File Id="Completion" Source="$(var.Payload)\zipagent-completion.ps1" KeyPath="no" />
       <File Id="Readme" Source="$(var.Payload)\README.md" KeyPath="no" />
       <File Id="LicenseMit" Source="$(var.Payload)\LICENSE-MIT.txt" KeyPath="no" />

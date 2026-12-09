@@ -25,7 +25,7 @@ description: |
   This snap does not read RAR archives: the RAR decoder, UnRAR, is not free
   software. RAR archives are refused before anything is changed.
 
-  Commands: `zipagent` and `zipagent.hz` on the command line, and the
+  Commands: `zipagent` and `zipagent.za` on the command line, and the
   desktop app from the applications menu or `zipagent.gui`. Archives on
   USB and other removable drives need the removable-media interface:
   `sudo snap connect zipagent:removable-media`.
@@ -60,8 +60,8 @@ apps:
     plugs:
       - home
       - removable-media
-  # The short name. Without a store alias it runs as `zipagent.hz`.
-  hz:
+  # The short name. Without a store alias it runs as `zipagent.za`.
+  za:
     command: bin/zipagent
     plugs:
       - home

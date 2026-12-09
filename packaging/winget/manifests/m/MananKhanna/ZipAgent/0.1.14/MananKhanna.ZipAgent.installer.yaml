@@ -18,7 +18,7 @@ InstallModes:
 UpgradeBehavior: install
 Commands:
 - zipagent
-- hz
+- za
 FileExtensions:
 - "001"
 - 7z

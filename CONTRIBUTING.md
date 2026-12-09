@@ -91,10 +91,10 @@ Debug builds read these environment variables. Release builds ignore them.
 On Linux, an unprivileged user can create a tiny private filesystem to watch ZipAgent work where `unzip` fails:
 
 ```sh
-mkdir -p /tmp/hz && unshare -rm sh -c '
-  mount -t tmpfs -o size=220m tmpfs /tmp/hz &&
-  cp big.zip /tmp/hz/ &&
-  ./target/release/zipagent extract /tmp/hz/big.zip --keep-free 5MB -y'
+mkdir -p /tmp/za && unshare -rm sh -c '
+  mount -t tmpfs -o size=220m tmpfs /tmp/za &&
+  cp big.zip /tmp/za/ &&
+  ./target/release/zipagent extract /tmp/za/big.zip --keep-free 5MB -y'
 ```
 
 ## Project structure

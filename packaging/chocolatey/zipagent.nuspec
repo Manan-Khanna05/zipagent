@@ -33,7 +33,7 @@ The archive is gone when an in-place extraction finishes. For an archive that ca
 
 ## What this package installs
 
-This package runs `ZipAgent-x64-setup.exe` from the GitHub release. It installs the desktop app and the `zipagent` command (also as `hz`) for the user who runs Chocolatey, in `%LOCALAPPDATA%\Programs\ZipAgent`; the setup itself needs no administrator rights. It adds the folder to that user's PATH, a Start menu entry, ZipAgent under "Open with" for archive files, and the Explorer right-click menu.
+This package runs `ZipAgent-x64-setup.exe` from the GitHub release. It installs the desktop app and the `zipagent` command (also as `za`) for the user who runs Chocolatey, in `%LOCALAPPDATA%\Programs\ZipAgent`; the setup itself needs no administrator rights. It adds the folder to that user's PATH, a Start menu entry, ZipAgent under "Open with" for archive files, and the Explorer right-click menu.
 
 Because the setup installs per user, run Chocolatey from your own account (an elevated prompt of the same account is fine). Installed from another account, such as SYSTEM, ZipAgent goes into that account's profile.
 

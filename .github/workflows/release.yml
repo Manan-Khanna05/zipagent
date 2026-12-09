@@ -174,7 +174,7 @@ jobs:
           packaging/windows/build-setup.ps1 dist/prepare $env:ZIPAGENT_VERSION -SignedUninstallerDir dist/uninstaller -Prepare
 
       # Sign the programs and the uninstaller, under a fixed name so the
-      # artifact configuration can list it. hz.exe is a copy of zipagent.exe,
+      # artifact configuration can list it. za.exe is a copy of zipagent.exe,
       # made when packaging.
       - name: stage the programs for signing
         if: env.SIGNER != ''
@@ -631,11 +631,11 @@ jobs:
           "$cli" completions bash > dist/pkg/completions/zipagent.bash
           "$cli" completions zsh > dist/pkg/completions/_zipagent
           "$cli" completions fish > dist/pkg/completions/zipagent.fish
-          ln -s zipagent dist/pkg/hz
-          dist/pkg/hz completions bash > dist/pkg/completions/hz.bash
-          dist/pkg/hz completions zsh > dist/pkg/completions/_hz
-          dist/pkg/hz completions fish > dist/pkg/completions/hz.fish
-          rm dist/pkg/hz
+          ln -s zipagent dist/pkg/za
+          dist/pkg/za completions bash > dist/pkg/completions/za.bash
+          dist/pkg/za completions zsh > dist/pkg/completions/_za
+          dist/pkg/za completions fish > dist/pkg/completions/za.fish
+          rm dist/pkg/za
           echo "ZIPAGENT_VERSION=$("$cli" --version | awk '{print $2}')" >> "$GITHUB_ENV"
           echo "ZIPAGENT_ARCH=${{ matrix.deb-arch }}" >> "$GITHUB_ENV"
       - name: deb and rpm

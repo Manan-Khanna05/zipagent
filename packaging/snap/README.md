@@ -6,7 +6,7 @@ source on core24, for amd64 and arm64. `snapcraft.yaml` is the whole of it.
 | Command | Runs |
 |---|---|
 | `zipagent` | The CLI |
-| `zipagent.hz` | The CLI under its short name. Plain `hz` needs a store alias, below |
+| `zipagent.za` | The CLI under its short name. Plain `za` needs a store alias, below |
 | `zipagent.gui` | The desktop app, also in the applications menu |
 
 ## What differs from the release builds
@@ -104,13 +104,13 @@ runs the store's automated review locally.
    the icon (`assets/icon/png/zipagent-512.png`), the screenshots
    (<https://zipagent.dev/img/app-light.png>, `app-dark.png`) and the
    category.
-6. Optional, on the forum under store requests: the `hz` alias, so `hz`
+6. Optional, on the forum under store requests: the `za` alias, so `za`
    works without the `zipagent.` prefix, and auto-connection of
    `removable-media`.
 
 Uploads are reviewed automatically by the store's review tools, the same
 ones `review-tools` runs locally. Plugging `home` and `removable-media`
-needs no store approval; auto-connecting `removable-media` and the `hz`
+needs no store approval; auto-connecting `removable-media` and the `za`
 alias each need the forum request above.
 
 ## New version

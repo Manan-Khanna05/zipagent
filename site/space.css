@@ -80,7 +80,7 @@
   background: var(--muted);
 }
 
-.space-hz .space-fill { background: var(--link); }
+.space-za .space-fill { background: var(--link); }
 
 /* Where the free space typed in ends. */
 .space-mark {

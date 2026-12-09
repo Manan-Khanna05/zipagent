@@ -89,13 +89,13 @@ $kindBefore = PathKind
 
 Write-Host 'install'
 Msiexec '/i', "`"$Msi`""
-foreach ($f in 'zipagent-gui.exe', 'zipagent.exe', 'hz.exe', 'zipagent-completion.ps1', 'README.md',
+foreach ($f in 'zipagent-gui.exe', 'zipagent.exe', 'za.exe', 'zipagent-completion.ps1', 'README.md',
         'LICENSE-MIT.txt', 'LICENSE-APACHE.txt', 'LICENSE-UNRAR.txt') {
     Check (Test-Path (Join-Path $dir $f)) "$f is missing"
 }
 # A signed build installs only signed programs.
 if ($env:SIGNER) {
-    foreach ($f in 'zipagent-gui.exe', 'zipagent.exe', 'hz.exe') {
+    foreach ($f in 'zipagent-gui.exe', 'zipagent.exe', 'za.exe') {
         try { Assert-Signed (Join-Path $dir $f) } catch { Check $false "$_" }
     }
 }
@@ -142,8 +142,8 @@ foreach ($exe in 'zipagent.exe', 'zipagent-gui.exe') {
 $version = & (Join-Path $dir 'zipagent.exe') --version
 Check (-not $LASTEXITCODE) 'the installed zipagent.exe does not run'
 Write-Host $version
-& (Join-Path $dir 'hz.exe') --version | Out-Host
-Check (-not $LASTEXITCODE) 'the installed hz.exe does not run'
+& (Join-Path $dir 'za.exe') --version | Out-Host
+Check (-not $LASTEXITCODE) 'the installed za.exe does not run'
 # Windows Installer keeps three numbers: 0.2.0-beta.1 is shown as 0.2.0.
 Check ($shown -eq (($version -split ' ')[1] -split '[-+]')[0]) "Apps and features shows $shown, the program $version"
 python .github/scripts/smoke.py (Join-Path $dir 'zipagent.exe')

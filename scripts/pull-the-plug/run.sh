@@ -47,7 +47,7 @@ mode=auto
 fixture=
 format=zip
 work=
-hz=
+za=
 kills=10
 min_delay=0.5
 max_delay=
@@ -61,7 +61,7 @@ while [ $# -gt 0 ]; do
         --fixture) fixture=${2:?}; shift 2 ;;
         --format) format=${2:?}; shift 2 ;;
         --work) work=${2:?}; shift 2 ;;
-        --zipagent) hz=${2:?}; shift 2 ;;
+        --zipagent) za=${2:?}; shift 2 ;;
         --kills) kills=${2:?}; shift 2 ;;
         --min-delay) min_delay=${2:?}; shift 2 ;;
         --max-delay) max_delay=${2:?}; shift 2 ;;
@@ -93,7 +93,7 @@ check_work_is_ours() {
 
 save_state() {
     {
-        printf 'zipagent=%s\n' "$hz"
+        printf 'zipagent=%s\n' "$za"
         printf 'archive=%s\n' "$archive"
         printf 'output=%s\n' "$out"
         printf 'keep_free=%s\n' "$keep_free"
@@ -107,7 +107,7 @@ load_state() {
     [ -f "$work/state" ] || die "$work/state is missing; run --manual first"
     while IFS='=' read -r k v; do
         case $k in
-            zipagent) hz=$v ;;
+            zipagent) za=$v ;;
             archive) archive=$v ;;
             output) out=$v ;;
             keep_free) keep_free=$v ;;
@@ -118,17 +118,17 @@ load_state() {
 }
 
 find_zipagent() {
-    if [ -z "$hz" ]; then
+    if [ -z "$za" ]; then
         if have zipagent; then
-            hz=$(command -v zipagent)
+            za=$(command -v zipagent)
         elif [ -x /Applications/ZipAgent.app/Contents/MacOS/zipagent ]; then
-            hz=/Applications/ZipAgent.app/Contents/MacOS/zipagent
+            za=/Applications/ZipAgent.app/Contents/MacOS/zipagent
         else
             die "zipagent not found; pass --zipagent PATH"
         fi
     fi
-    [ -x "$hz" ] || die "$hz is not an executable"
-    case $hz in /*) ;; *) hz=$(cd "$(dirname "$hz")" && pwd)/$(basename "$hz") ;; esac
+    [ -x "$za" ] || die "$za is not an executable"
+    case $za in /*) ;; *) za=$(cd "$(dirname "$za")" && pwd)/$(basename "$za") ;; esac
 }
 
 # Copies the fixture's archive and manifest into a fresh work folder.
@@ -159,12 +159,12 @@ setup() {
     cp "$fixture/manifest.tsv" "$work/manifest.tsv"
     if [ -n "$batch_mb" ]; then
         # check prints "required  121.9 MB (+2.0 GB reserved)".
-        req=$("$hz" check "$archive" 2>/dev/null | awk '$1 == "required" {
+        req=$("$za" check "$archive" 2>/dev/null | awk '$1 == "required" {
             u = toupper($3); m = 1
             if (u == "KB") m = 1e3; else if (u == "MB") m = 1e6
             else if (u == "GB") m = 1e9; else if (u == "TB") m = 1e12
             printf "%.0f\n", $2 * m; exit }') || true
-        [ -n "$req" ] || die "could not read the required space from: $hz check $archive"
+        [ -n "$req" ] || die "could not read the required space from: $za check $archive"
         free_kb=$(df -Pk "$work" | awk 'NR == 2 { print $4 }')
         keep_free=$((free_kb * 1024 - req - batch_mb * 1000000))
         [ "$keep_free" -gt 0 ] || die "$work does not have $(human_bytes "$req") plus $batch_mb MB free"
@@ -180,7 +180,7 @@ on_disk() {
 }
 
 build_cmd() {
-    cmd=("$hz" extract "$archive" -o "$out" --yes)
+    cmd=("$za" extract "$archive" -o "$out" --yes)
     if [ -n "$keep_free" ]; then cmd+=(--keep-free "$keep_free"); fi
 }
 
@@ -291,7 +291,7 @@ summary() {
     local status=$1 end
     end=$(date +%s)
     printf '\npull-the-plug result: %s\n' "$status"
-    printf '  zipagent        %s (%s)\n' "$hz" "$("$hz" --version 2>/dev/null || echo 'version unknown')"
+    printf '  zipagent        %s (%s)\n' "$za" "$("$za" --version 2>/dev/null || echo 'version unknown')"
     printf '  archive         %s, from %s\n' "$format" "$fixture"
     case $mode in
         auto)
@@ -457,7 +457,7 @@ verify)
     check_work_is_ours "$work"
     work=$(cd "$work" && pwd)
     load_state
-    [ -x "$hz" ] || find_zipagent
+    [ -x "$za" ] || find_zipagent
     build_cmd
     if [ -e "$archive" ] || [ -e "$archive.zipagent" ]; then
         printf 'Resuming: %s\n' "${cmd[*]}"

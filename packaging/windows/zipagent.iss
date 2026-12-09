@@ -77,7 +77,7 @@ ChangesAssociations=yes
 Source: "{#Payload}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; The short name for the CLI. A copy, since Windows has no symlinks without
 ; developer mode; it's a few MB.
-Source: "{#Payload}\zipagent.exe"; DestDir: "{app}"; DestName: "hz.exe"; Flags: ignoreversion
+Source: "{#Payload}\zipagent.exe"; DestDir: "{app}"; DestName: "za.exe"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\ZipAgent"; Filename: "{app}\zipagent-gui.exe"; WorkingDir: "{userdocs}"; Comment: "Extract huge archives in place"

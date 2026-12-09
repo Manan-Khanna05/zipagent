@@ -9,7 +9,7 @@ unstable pin.
 
 `package.nix` is kept as a reusable derivation that takes `src` and `version` as
 arguments. It contains the build and installation logic, including shell
-completions, the `hz` symlink and the man page.
+completions, the `za` symlink and the man page.
 
 ## nixpkgs
 

@@ -17,7 +17,7 @@
         "zipagent.exe",
         [
             "zipagent.exe",
-            "hz"
+            "za"
         ]
     ],
     "checkver": {

@@ -5,7 +5,7 @@
 #   dist/pkg/zipagent          the static CLI from the release tarball
 #   dist/pkg/zipagent-gui      the desktop app
 #   dist/pkg/zipagent.1.gz     `zipagent man | gzip -9n`
-#   dist/pkg/completions/      bash, zsh and fish completions for zipagent and hz
+#   dist/pkg/completions/      bash, zsh and fish completions for zipagent and za
 #
 # Then, from the repository root:
 #
@@ -29,7 +29,7 @@ description: |-
   inside, not for the files and the archive. It checks that the extraction
   fits before changing anything and resumes after a crash. Reads ZIP, 7z,
   tar, tar.gz, tar.bz2, tar.xz, tar.zst, RAR and split archives. Includes
-  the zipagent command (also as hz) and the ZipAgent desktop app.
+  the zipagent command (also as za) and the ZipAgent desktop app.
 vendor: ZipAgent
 homepage: https://zipagent.dev
 license: MIT OR Apache-2.0
@@ -41,7 +41,7 @@ contents:
       mode: 0755
   # The short name. A link rather than a copy, so the two never differ.
   - src: zipagent
-    dst: /usr/bin/hz
+    dst: /usr/bin/za
     type: symlink
   - src: dist/pkg/zipagent-gui
     dst: /usr/bin/zipagent-gui
@@ -53,23 +53,23 @@ contents:
     file_info:
       mode: 0644
   - src: zipagent.1.gz
-    dst: /usr/share/man/man1/hz.1.gz
+    dst: /usr/share/man/man1/za.1.gz
     type: symlink
 
   - src: dist/pkg/completions/zipagent.bash
     dst: /usr/share/bash-completion/completions/zipagent
     file_info:
       mode: 0644
-  - src: dist/pkg/completions/hz.bash
-    dst: /usr/share/bash-completion/completions/hz
+  - src: dist/pkg/completions/za.bash
+    dst: /usr/share/bash-completion/completions/za
     file_info:
       mode: 0644
   - src: dist/pkg/completions/zipagent.fish
     dst: /usr/share/fish/vendor_completions.d/zipagent.fish
     file_info:
       mode: 0644
-  - src: dist/pkg/completions/hz.fish
-    dst: /usr/share/fish/vendor_completions.d/hz.fish
+  - src: dist/pkg/completions/za.fish
+    dst: /usr/share/fish/vendor_completions.d/za.fish
     file_info:
       mode: 0644
   # zsh looks in a different folder on each family.
@@ -78,8 +78,8 @@ contents:
     packager: deb
     file_info:
       mode: 0644
-  - src: dist/pkg/completions/_hz
-    dst: /usr/share/zsh/vendor-completions/_hz
+  - src: dist/pkg/completions/_za
+    dst: /usr/share/zsh/vendor-completions/_za
     packager: deb
     file_info:
       mode: 0644
@@ -88,8 +88,8 @@ contents:
     packager: rpm
     file_info:
       mode: 0644
-  - src: dist/pkg/completions/_hz
-    dst: /usr/share/zsh/site-functions/_hz
+  - src: dist/pkg/completions/_za
+    dst: /usr/share/zsh/site-functions/_za
     packager: rpm
     file_info:
       mode: 0644

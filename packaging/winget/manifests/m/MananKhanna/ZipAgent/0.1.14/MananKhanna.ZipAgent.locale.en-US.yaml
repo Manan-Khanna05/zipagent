@@ -16,7 +16,7 @@ ShortDescription: Extract huge archives in place, without needing room for both 
 Description: |-
   ZipAgent extracts an archive from the end and cuts each finished part off the archive file as it goes, so it needs free space only for the files inside, not for the files and the archive together.
   It checks that the extraction fits before changing anything, keeps a margin of free space the whole way through, and resumes where it stopped after a crash or Ctrl+C.
-  It reads ZIP, 7z, tar, .tar.gz and split archives. The package installs the ZipAgent desktop app with an "Extract here" entry in the right-click menu, and the zipagent command, also available as hz.
+  It reads ZIP, 7z, tar, .tar.gz and split archives. The package installs the ZipAgent desktop app with an "Extract here" entry in the right-click menu, and the zipagent command, also available as za.
 Moniker: zipagent
 Tags:
 - 7z

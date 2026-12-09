@@ -1,4 +1,5 @@
 /target
+/dist
 # Agent worktrees and local tool state.
 /.claude/
 /result

@@ -72,9 +72,9 @@ uninstall() {
     step "Removing ZipAgent"
     rm -f "$BIN_DIR/zipagent" "$MAN_DIR/zipagent.1" \
         "$BASH_DIR/zipagent" "$ZSH_DIR/_zipagent" "$FISH_DIR/zipagent.fish"
-    # Only our own hz: a symlink pointing at zipagent.
-    if [ "$(readlink "$BIN_DIR/hz" 2>/dev/null)" = zipagent ]; then
-        rm -f "$BIN_DIR/hz" "$MAN_DIR/hz.1" "$BASH_DIR/hz" "$ZSH_DIR/_hz" "$FISH_DIR/hz.fish"
+    # Only our own za: a symlink pointing at zipagent.
+    if [ "$(readlink "$BIN_DIR/za" 2>/dev/null)" = zipagent ]; then
+        rm -f "$BIN_DIR/za" "$MAN_DIR/za.1" "$BASH_DIR/za" "$ZSH_DIR/_za" "$FISH_DIR/za.fish"
     fi
     say "Removed. Half-finished extractions keep their .zipagent files next to the archive."
 }
@@ -128,20 +128,20 @@ install_zipagent() {
     cp "$src/completions/_zipagent" "$ZSH_DIR/_zipagent"
     cp "$src/completions/zipagent.fish" "$FISH_DIR/zipagent.fish"
 
-    # `hz` is the short name, unless some other program already answers to it.
-    other_hz=$(command -v hz 2>/dev/null || true)
-    if [ -n "$other_hz" ] && [ "$other_hz" != "$BIN_DIR/hz" ]; then
-        say "Skipping the short name hz: $other_hz already uses it."
+    # `za` is the short name, unless some other program already answers to it.
+    other_za=$(command -v za 2>/dev/null || true)
+    if [ -n "$other_za" ] && [ "$other_za" != "$BIN_DIR/za" ]; then
+        say "Skipping the short name za: $other_za already uses it."
     else
-        ln -sf zipagent "$BIN_DIR/hz"
-        ln -sf zipagent.1 "$MAN_DIR/hz.1"
-        "$BIN_DIR/hz" completions bash > "$BASH_DIR/hz"
-        "$BIN_DIR/hz" completions zsh > "$ZSH_DIR/_hz"
-        "$BIN_DIR/hz" completions fish > "$FISH_DIR/hz.fish"
+        ln -sf zipagent "$BIN_DIR/za"
+        ln -sf zipagent.1 "$MAN_DIR/za.1"
+        "$BIN_DIR/za" completions bash > "$BASH_DIR/za"
+        "$BIN_DIR/za" completions zsh > "$ZSH_DIR/_za"
+        "$BIN_DIR/za" completions fish > "$FISH_DIR/za.fish"
     fi
 
     say ""
-    say "$("$BIN_DIR/zipagent" --version) installed. Run it as zipagent or hz; man zipagent has the manual."
+    say "$("$BIN_DIR/zipagent" --version) installed. Run it as zipagent or za; man zipagent has the manual."
     case ":$PATH:" in
         *":$BIN_DIR:"*) ;;
         *)

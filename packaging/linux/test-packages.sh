@@ -65,8 +65,8 @@ test_deb() {
             rm -f "/tmp/$DEB"
         fi
         apt-get remove -y -qq zipagent
-        for f in /usr/bin/zipagent /usr/bin/hz /usr/bin/zipagent-gui \
-            /usr/share/man/man1/zipagent.1.gz /usr/share/man/man1/hz.1.gz \
+        for f in /usr/bin/zipagent /usr/bin/za /usr/bin/zipagent-gui \
+            /usr/share/man/man1/zipagent.1.gz /usr/share/man/man1/za.1.gz \
             /usr/share/applications/io.github.manankhanna.zipagent.desktop; do
             if [ -e "$f" ] || [ -L "$f" ]; then echo "$f is left behind" >&2; exit 1; fi
         done
@@ -84,8 +84,8 @@ if [ "$arch" = amd64 ]; then
         dnf install -y -q --setopt=install_weak_deps=False /dist/zipagent-x86_64.rpm
         sh /check.sh
         dnf remove -y -q zipagent
-        for f in /usr/bin/zipagent /usr/bin/hz /usr/bin/zipagent-gui \
-            /usr/share/man/man1/zipagent.1.gz /usr/share/man/man1/hz.1.gz \
+        for f in /usr/bin/zipagent /usr/bin/za /usr/bin/zipagent-gui \
+            /usr/share/man/man1/zipagent.1.gz /usr/share/man/man1/za.1.gz \
             /usr/share/applications/io.github.manankhanna.zipagent.desktop; do
             if [ -e "$f" ] || [ -L "$f" ]; then echo "$f is left behind" >&2; exit 1; fi
         done

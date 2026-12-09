@@ -49,11 +49,11 @@ package() {
   local id=io.github.manankhanna.zipagent
 
   install -Dm755 "$cli/zipagent" "$pkgdir/usr/bin/zipagent"
-  ln -s zipagent "$pkgdir/usr/bin/hz"
+  ln -s zipagent "$pkgdir/usr/bin/za"
   install -Dm755 deb/usr/bin/zipagent-gui "$pkgdir/usr/bin/zipagent-gui"
 
   install -Dm644 "$cli/man/zipagent.1" "$pkgdir/usr/share/man/man1/zipagent.1"
-  ln -s zipagent.1 "$pkgdir/usr/share/man/man1/hz.1"
+  ln -s zipagent.1 "$pkgdir/usr/share/man/man1/za.1"
 
   install -Dm644 "$cli/completions/zipagent.bash" "$pkgdir/usr/share/bash-completion/completions/zipagent"
   install -Dm644 "$cli/completions/_zipagent" "$pkgdir/usr/share/zsh/site-functions/_zipagent"
