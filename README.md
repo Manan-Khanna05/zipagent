@@ -22,7 +22,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/zipagent.gif" width="720" alt="ZipAgent extracts the last part of the archive, then cuts it off the archive file, so the disk never holds the archive and all the files at once" />
+  <a href="https://github.com/Manan-Khanna05/zipagent/releases/latest">
+    <video src="https://github.com/Manan-Khanna05/zipagent/raw/main/docs/media/zipagent-demo.mp4" width="720" autoplay loop muted playsinline alt="ZipAgent extracts the last part of the archive, then cuts it off the archive file, so the disk never holds the archive and all the files at once"></video>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Manan-Khanna05/zipagent/releases/latest"><b>⬇&nbsp;&nbsp;Download ZipAgent&nbsp;—&nbsp;Windows · macOS · Linux</b></a>
 </p>
 
 ZipAgent is a free, open-source archive extractor for Windows, macOS and Linux, with a desktop app and a command line tool. It extracts ZIP, 7z, RAR, tar and split archives in place, for when there is not enough disk space to extract an archive next to itself, such as a large game download on a nearly full disk. Download it from [zipagent.dev](https://zipagent.dev).
