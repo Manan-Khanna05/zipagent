@@ -100,7 +100,7 @@ def render(tag, repo, release, sums):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("tag", help="release tag, such as v0.1.4")
-    parser.add_argument("--repo", default="manan-khanna/zipagent")
+    parser.add_argument("--repo", default="Manan-Khanna05/zipagent")
     args = parser.parse_args()
 
     release = json.loads(

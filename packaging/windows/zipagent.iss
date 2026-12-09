@@ -26,9 +26,9 @@ AppName=ZipAgent
 AppVersion={#AppVersion}
 AppVerName=ZipAgent {#AppVersion}
 AppPublisher=Manan
-AppPublisherURL=https://github.com/manan-khanna/zipagent
-AppSupportURL=https://github.com/manan-khanna/zipagent/issues
-AppUpdatesURL=https://github.com/manan-khanna/zipagent/releases
+AppPublisherURL=https://github.com/Manan-Khanna05/zipagent
+AppSupportURL=https://github.com/Manan-Khanna05/zipagent/issues
+AppUpdatesURL=https://github.com/Manan-Khanna05/zipagent/releases
 AppComments=Extract huge archives in place
 AppCopyright=Copyright (c) 2026 Manan
 ; The setup's own version resource, which Windows shows under Properties >

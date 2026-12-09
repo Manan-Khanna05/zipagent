@@ -21,7 +21,7 @@
 <meta property="article:modified_time" content="2026-12-08">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@graph":[{"@type":"Article","headline":"Extract archives on a Steam Deck with ZipAgent","description":"The ZipAgent AppImage in desktop mode, extracting in place on the internal drive or a microSD card, and what each file system supports.","image":"https://zipagent.dev/img/og.png","datePublished":"2026-12-08","dateModified":"2026-12-08","inLanguage":"en","mainEntityOfPage":"https://zipagent.dev/steam-deck.html","author":{"@type":"Person","name":"Manan","url":"https://manan-khanna.dev","sameAs":["https://github.com/manan-khanna","https://x.com/manan-khanna_the1"]},"publisher":{"@type":"Person","name":"Manan","url":"https://manan-khanna.dev"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"ZipAgent","item":"https://zipagent.dev/"},{"@type":"ListItem","position":2,"name":"ZipAgent on Steam Deck","item":"https://zipagent.dev/steam-deck.html"}]}]}
+{"@context":"https://schema.org","@graph":[{"@type":"Article","headline":"Extract archives on a Steam Deck with ZipAgent","description":"The ZipAgent AppImage in desktop mode, extracting in place on the internal drive or a microSD card, and what each file system supports.","image":"https://zipagent.dev/img/og.png","datePublished":"2026-12-08","dateModified":"2026-12-08","inLanguage":"en","mainEntityOfPage":"https://zipagent.dev/steam-deck.html","author":{"@type":"Person","name":"Manan","url":"https://Manan-Khanna05.dev","sameAs":["https://github.com/Manan-Khanna05","https://x.com/Manan-Khanna05_the1"]},"publisher":{"@type":"Person","name":"Manan","url":"https://Manan-Khanna05.dev"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"ZipAgent","item":"https://zipagent.dev/"},{"@type":"ListItem","position":2,"name":"ZipAgent on Steam Deck","item":"https://zipagent.dev/steam-deck.html"}]}]}
 </script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css?v=7">
@@ -47,8 +47,8 @@
 <p class="label">Project</p>
 <ul>
 <li><a href="verify.html">Verify a download</a></li>
-<li><a href="https://github.com/manan-khanna/zipagent">Source code</a></li>
-<li><a href="https://github.com/manan-khanna/zipagent/issues">Report a bug</a></li>
+<li><a href="https://github.com/Manan-Khanna05/zipagent">Source code</a></li>
+<li><a href="https://github.com/Manan-Khanna05/zipagent/issues">Report a bug</a></li>
 </ul>
 </nav>
 </aside>
@@ -65,25 +65,25 @@
 </header>
 <main>
 <p class="answer">In desktop mode, the Steam Deck runs Linux programs, and ZipAgent's Linux AppImage is one file that needs no installing. It extracts a ZIP, RAR or 7z in place on the internal drive or a microSD card, so the drive needs room for the extracted files only, not for the files and the archive together.</p>
-<p class="note">By <a href="https://manan-khanna.dev">Manan</a>, maker of <a href="https://github.com/manan-khanna/zipagent">ZipAgent</a>. Updated <time class="nw" datetime="2026-12-08">2026-12-08</time>.</p>
+<p class="note">By <a href="https://Manan-Khanna05.dev">Manan</a>, maker of <a href="https://github.com/Manan-Khanna05/zipagent">ZipAgent</a>. Updated <time class="nw" datetime="2026-12-08">2026-12-08</time>.</p>
 
 <section aria-labelledby="tested">
 <h2 id="tested">Not tested on a Steam Deck yet</h2>
-<p>ZipAgent's tests run on desktop Linux, and the AppImage is built on Ubuntu 22.04 to run on Linux systems as old as that. Nobody has reported running it on a Steam Deck, and the maintainer has not tried it on one. What follows is what the Linux build does on the file systems a Deck uses. If something does not work, please <a href="https://github.com/manan-khanna/zipagent/issues">open an issue</a> with your SteamOS version; if it does, that is worth an issue too.</p>
+<p>ZipAgent's tests run on desktop Linux, and the AppImage is built on Ubuntu 22.04 to run on Linux systems as old as that. Nobody has reported running it on a Steam Deck, and the maintainer has not tried it on one. What follows is what the Linux build does on the file systems a Deck uses. If something does not work, please <a href="https://github.com/Manan-Khanna05/zipagent/issues">open an issue</a> with your SteamOS version; if it does, that is worth an issue too.</p>
 </section>
 
 <section aria-labelledby="run">
 <h2 id="run">Run the AppImage in desktop mode</h2>
 <ol>
 <li>Switch to desktop mode: press the Steam button, then Power, then <strong>Switch to Desktop</strong>.</li>
-<li>Download <a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.AppImage"><code>ZipAgent-x86_64.AppImage</code></a> from the <a href="https://github.com/manan-khanna/zipagent/releases/latest">latest release on GitHub</a>. Put it where it can stay, such as a folder in your home folder.</li>
+<li>Download <a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x86_64.AppImage"><code>ZipAgent-x86_64.AppImage</code></a> from the <a href="https://github.com/Manan-Khanna05/zipagent/releases/latest">latest release on GitHub</a>. Put it where it can stay, such as a folder in your home folder.</li>
 <li>Make it executable: in Dolphin, right-click the file, choose <strong>Properties</strong>, then <strong>Permissions</strong>, and tick <strong>Is executable</strong>. Or in Konsole: <code>chmod +x ZipAgent-x86_64.AppImage</code>.</li>
 <li>Open it, choose <strong>Open archive…</strong> (or <strong>File &gt; Open…</strong>), pick the archive, and choose <strong>Extract</strong>. ZipAgent shows whether the files will fit before it changes anything.</li>
 </ol>
 <p>Nothing is installed in the system, which matters on SteamOS, where system updates replace the read-only system files. The AppImage lives in your home folder, which updates leave alone.</p>
 <p>To extract from Dolphin's right-click menu, open <strong>File &gt; Settings…</strong>, then <strong>Integration</strong>, and turn on <strong>Show in the file manager's context menu</strong>. ZipAgent adds a Dolphin service menu that runs the AppImage from where it is, so turn the setting off before you move or delete the AppImage, and on again afterwards. To update, replace the AppImage with the new one; <strong>Help &gt; Check for updates</strong> opens its download.</p>
 <p>The AppImage holds the desktop app only. For the <code>zipagent</code> command, the install script puts it in your home folder for your user only, with no root password needed:</p>
-<pre><code>curl -fsSL https://raw.githubusercontent.com/manan-khanna/zipagent/main/install.sh | sh</code></pre>
+<pre><code>curl -fsSL https://raw.githubusercontent.com/Manan-Khanna05/zipagent/main/install.sh | sh</code></pre>
 </section>
 
 <section aria-labelledby="drives">
@@ -128,8 +128,8 @@
 </main>
 
 <footer>
-<p>ZipAgent is licensed under <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-MIT">MIT</a> OR <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-APACHE">Apache-2.0</a>. <a href="https://github.com/manan-khanna/zipagent">Source on GitHub</a>. <a href="verify.html">Verify your download</a>. <a href="https://github.com/manan-khanna/zipagent/issues">Report a bug</a>.</p>
-<p>Made by <a href="https://manan-khanna.dev">Manan</a> (<a href="https://x.com/manan-khanna_the1">@manan-khanna_the1</a>).</p>
+<p>ZipAgent is licensed under <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/LICENSE-MIT">MIT</a> OR <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/LICENSE-APACHE">Apache-2.0</a>. <a href="https://github.com/Manan-Khanna05/zipagent">Source on GitHub</a>. <a href="verify.html">Verify your download</a>. <a href="https://github.com/Manan-Khanna05/zipagent/issues">Report a bug</a>.</p>
+<p>Made by <a href="https://Manan-Khanna05.dev">Manan</a> (<a href="https://x.com/Manan-Khanna05_the1">@Manan-Khanna05_the1</a>).</p>
 </footer>
 </div>
 </div>

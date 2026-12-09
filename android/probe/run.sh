@@ -13,7 +13,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-repo=${ZIPAGENT_REPO:-manan-khanna/zipagent}
+repo=${ZIPAGENT_REPO:-Manan-Khanna05/zipagent}
 package=dev.zipagent.probe
 tag=ZipAgentProbe
 probe=/data/local/tmp/zipagent-probe

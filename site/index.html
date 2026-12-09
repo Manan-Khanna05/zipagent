@@ -12,8 +12,8 @@
 <link rel="alternate" hreflang="en" href="https://zipagent.dev/">
 <link rel="alternate" hreflang="zh-Hans" href="https://zipagent.dev/zh.html">
 <link rel="alternate" hreflang="x-default" href="https://zipagent.dev/">
-<link rel="me" href="https://github.com/manan-khanna">
-<link rel="me" href="https://x.com/manan-khanna_the1">
+<link rel="me" href="https://github.com/Manan-Khanna05">
+<link rel="me" href="https://x.com/Manan-Khanna05_the1">
 <meta property="og:url" content="https://zipagent.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ZipAgent">
@@ -28,11 +28,11 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebSite","@id":"https://zipagent.dev/#website","name":"ZipAgent","alternateName":"zipagent.dev","url":"https://zipagent.dev/","inLanguage":"en"},
-{"@type":"SoftwareApplication","@id":"https://zipagent.dev/#software","name":"ZipAgent","alternateName":"zipagent","description":"A free, open-source archive extractor that extracts ZIP, 7z, RAR, tar and split archives in place, so it needs free space for the extracted files only, not for the files and the archive together.","applicationCategory":"UtilitiesApplication","applicationSubCategory":"Archive extractor","operatingSystem":"Windows 10, Windows 11, macOS, Linux","softwareVersion":"0.1.14","url":"https://zipagent.dev/","downloadUrl":"https://github.com/manan-khanna/zipagent/releases/latest","installUrl":"https://zipagent.dev/#download","license":["https://github.com/manan-khanna/zipagent/blob/main/LICENSE-MIT","https://github.com/manan-khanna/zipagent/blob/main/LICENSE-APACHE"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://zipagent.dev/img/og.png","screenshot":"https://zipagent.dev/img/app-light.png","author":{"@type":"Person","@id":"https://zipagent.dev/#author","name":"Manan","url":"https://manan-khanna.dev","sameAs":["https://github.com/manan-khanna","https://x.com/manan-khanna_the1"]},"codeRepository":"https://github.com/manan-khanna/zipagent","sameAs":["https://github.com/manan-khanna/zipagent","https://crates.io/crates/zipagent"]},
+{"@type":"SoftwareApplication","@id":"https://zipagent.dev/#software","name":"ZipAgent","alternateName":"zipagent","description":"A free, open-source archive extractor that extracts ZIP, 7z, RAR, tar and split archives in place, so it needs free space for the extracted files only, not for the files and the archive together.","applicationCategory":"UtilitiesApplication","applicationSubCategory":"Archive extractor","operatingSystem":"Windows 10, Windows 11, macOS, Linux","softwareVersion":"0.1.14","url":"https://zipagent.dev/","downloadUrl":"https://github.com/Manan-Khanna05/zipagent/releases/latest","installUrl":"https://zipagent.dev/#download","license":["https://github.com/Manan-Khanna05/zipagent/blob/main/LICENSE-MIT","https://github.com/Manan-Khanna05/zipagent/blob/main/LICENSE-APACHE"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://zipagent.dev/img/og.png","screenshot":"https://zipagent.dev/img/app-light.png","author":{"@type":"Person","@id":"https://zipagent.dev/#author","name":"Manan","url":"https://Manan-Khanna05.dev","sameAs":["https://github.com/Manan-Khanna05","https://x.com/Manan-Khanna05_the1"]},"codeRepository":"https://github.com/Manan-Khanna05/zipagent","sameAs":["https://github.com/Manan-Khanna05/zipagent","https://crates.io/crates/zipagent"]},
 {"@type":"FAQPage","@id":"https://zipagent.dev/#faq","mainEntity":[
 {"@type":"Question","name":"Is ZipAgent safe?","acceptedAnswer":{"@type":"Answer","text":"ZipAgent checks that the extraction fits before it changes anything. A file is written and flushed to disk before the part of the archive holding it is cut off, so a crash leaves each file either extracted or still in the archive. Every file's CRC-32 is checked, and a damaged file stops the run. It is open source and makes no network connections. The Mac app is signed with a Developer ID and notarized by Apple, and every download has a SHA-256 checksum and signed build provenance. To check a download is genuine, see Verify your download."}},
 {"@type":"Question","name":"Does ZipAgent need internet access?","acceptedAnswer":{"@type":"Answer","text":"No. ZipAgent has no networking code and no networking library, no telemetry and no accounts, and it never checks for updates itself. It reads the archive on your disk and writes the files next to it. Its CI fails if an HTTP, TLS or socket library enters the dependencies. The desktop app's two links, to the source code and to the latest release under Help, Check for updates, open in your web browser. To extract an archive straight from a URL, ZipAgent Link is a separate open-source tool that checks whether it fits before downloading, resumes the download and then extracts it in place with ZipAgent's engine; ZipAgent itself stays offline."}},
-{"@type":"Question","name":"Can AI agents use ZipAgent?","acceptedAnswer":{"@type":"Answer","text":"Yes. ZipAgent has an agent skill for Claude Code and other agents that read the Agent Skills format. In Claude Code, install it with /plugin install zipagent --marketplace manan-khanna/zipagent. When an archive won't fit, or unzip or tar fail with No space left on device, the agent runs zipagent check first, keeps the archive when there is room, and asks you before extracting in place, since that removes the archive."}},
+{"@type":"Question","name":"Can AI agents use ZipAgent?","acceptedAnswer":{"@type":"Answer","text":"Yes. ZipAgent has an agent skill for Claude Code and other agents that read the Agent Skills format. In Claude Code, install it with /plugin install zipagent --marketplace Manan-Khanna05/zipagent. When an archive won't fit, or unzip or tar fail with No space left on device, the agent runs zipagent check first, keeps the archive when there is room, and asks you before extracting in place, since that removes the archive."}},
 {"@type":"Question","name":"Which archive formats does ZipAgent extract?","acceptedAnswer":{"@type":"Answer","text":"ZipAgent extracts ZIP (including ZIP64 and self-extracting .exe files), 7z, RAR 5 and RAR 4, plain tar, .tar.gz and .tgz, .tar.bz2, .tbz2 and .tbz, .tar.xz and .txz, .tar.zst and .tzst, split .001 archives of ZIP or 7z, native split ZIPs (.z01, ..., .zip), and RAR volume sets. It opens password-protected ZIP, 7z and RAR archives. A solid RAR is extracted only while keeping the archive, and so is a .tar.zst made as a single frame, which is what the zstd command writes by default."}},
 {"@type":"Question","name":"How much free space does ZipAgent need?","acceptedAnswer":{"@type":"Answer","text":"At its peak the drive holds about the extracted files, plus the largest part ZipAgent can free at once: one file for ZIP, tar and RAR, one solid block for 7z. A 180 GB archive that unpacks to 200 GB takes a little over 200 GB of the drive, not 380 GB. The archive's 180 GB are already in use, so the free space needed is about 20 GB plus that largest part, and ZipAgent keeps 2 GB free by default. zipagent check shows the exact figure and changes nothing. To see the free space an archive needs in your browser, without installing anything, pick it on the page How much space do I need to extract this? at zipagent.dev/space.html."}},
 {"@type":"Question","name":"What happens if ZipAgent crashes or is stopped?","acceptedAnswer":{"@type":"Answer","text":"ZipAgent saves its progress in small files next to the archive. After a crash, a power cut or Ctrl+C, open the same archive in the app or run the same command again, and it continues where it stopped. To give up instead, zipagent restore turns what is left into a normal archive holding the files not yet extracted."}},
@@ -55,9 +55,9 @@
 <li><a href="#limits">Limits</a></li>
 <li><a href="#faq">Questions</a></li>
 <li><a href="verify.html">Verify a download</a></li>
-<li><a href="https://github.com/manan-khanna/zipagent/blob/main/docs/how-it-works.md">How it works</a></li>
-<li><a href="https://github.com/manan-khanna/zipagent">Source code</a></li>
-<li><a href="https://github.com/manan-khanna/zipagent/issues">Report a bug</a></li>
+<li><a href="https://github.com/Manan-Khanna05/zipagent/blob/main/docs/how-it-works.md">How it works</a></li>
+<li><a href="https://github.com/Manan-Khanna05/zipagent">Source code</a></li>
+<li><a href="https://github.com/Manan-Khanna05/zipagent/issues">Report a bug</a></li>
 </ul>
 <p class="label">Guides</p>
 <ul>
@@ -80,9 +80,9 @@
 <p class="lead">Extract huge archives without needing double the disk space.</p>
 </div>
 <div class="links">
-<a class="gh" href="https://github.com/manan-khanna/zipagent"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Star on GitHub</span></a>
+<a class="gh" href="https://github.com/Manan-Khanna05/zipagent"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Star on GitHub</span></a>
 <a class="gh" href="sponsor.html"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="#bf3989" d="M7.655 14.916v-.001h-.002l-.006-.003-.018-.01a22.066 22.066 0 0 1-3.744-2.584C2.045 10.731 0 8.35 0 5.5 0 2.836 2.086 1 4.25 1 5.797 1 7.153 1.802 8 3.02 8.847 1.802 10.203 1 11.75 1 13.914 1 16 2.836 16 5.5c0 2.85-2.044 5.231-3.886 6.818a22.094 22.094 0 0 1-3.433 2.414 7.152 7.152 0 0 1-.31.17l-.018.01-.008.004a.75.75 0 0 1-.69 0Z"/></svg><span>Sponsor</span></a>
-<a class="gh" href="https://buymeacoffee.com/manan-khanna"><span>Buy me a coffee</span></a>
+<a class="gh" href="https://buymeacoffee.com/Manan-Khanna05"><span>Buy me a coffee</span></a>
 <a class="gh" href="zh.html" lang="zh-Hans" hreflang="zh-Hans"><span>中文</span></a>
 <input type="checkbox" id="theme" class="theme-switch">
 <label for="theme" class="theme-toggle gh" title="Switch theme"><span class="sr">Switch theme</span></label>
@@ -96,11 +96,11 @@
 <section aria-labelledby="download">
 <h2 id="download">Download</h2>
 <p class="gets">
-<a class="get" href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64-setup.exe">Windows</a>
-<a class="get" href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-aarch64.dmg">macOS</a>
-<a class="get" href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.AppImage">Linux</a>
+<a class="get" href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x64-setup.exe">Windows</a>
+<a class="get" href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-aarch64.dmg">macOS</a>
+<a class="get" href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x86_64.AppImage">Linux</a>
 </p>
-<p class="note">Windows 10 and 11, 64-bit. The macOS download is for Macs with Apple Silicon (M1 and later); for an older Intel Mac, get the <a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.dmg">Intel version</a>. The Linux download is an AppImage that runs on most distributions; <a href="#all-downloads">.deb and .rpm packages</a> are below.</p>
+<p class="note">Windows 10 and 11, 64-bit. The macOS download is for Macs with Apple Silicon (M1 and later); for an older Intel Mac, get the <a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x86_64.dmg">Intel version</a>. The Linux download is an AppImage that runs on most distributions; <a href="#all-downloads">.deb and .rpm packages</a> are below.</p>
 
 <h3>How to use it</h3>
 <ol>
@@ -121,11 +121,11 @@
 <tr><th scope="col">Platform</th><th scope="col">File</th><th scope="col">Type</th></tr>
 </thead>
 <tbody>
-<tr><th scope="row">Windows x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent-x86_64-windows.zip">zipagent-x86_64-windows.zip</a></td><td data-label="Type">zip</td></tr>
-<tr><th scope="row">macOS Apple Silicon</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent-aarch64-macos.tar.gz">zipagent-aarch64-macos.tar.gz</a></td><td data-label="Type">tar.gz</td></tr>
-<tr><th scope="row">macOS Intel</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent-x86_64-macos.tar.gz">zipagent-x86_64-macos.tar.gz</a></td><td data-label="Type">tar.gz</td></tr>
-<tr><th scope="row">Linux x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent-x86_64-linux.tar.gz">zipagent-x86_64-linux.tar.gz</a></td><td data-label="Type">tar.gz</td></tr>
-<tr><th scope="row">Linux ARM64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent-aarch64-linux.tar.gz">zipagent-aarch64-linux.tar.gz</a></td><td data-label="Type">tar.gz</td></tr>
+<tr><th scope="row">Windows x64</th><td data-label="File"><a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/zipagent-x86_64-windows.zip">zipagent-x86_64-windows.zip</a></td><td data-label="Type">zip</td></tr>
+<tr><th scope="row">macOS Apple Silicon</th><td data-label="File"><a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/zipagent-aarch64-macos.tar.gz">zipagent-aarch64-macos.tar.gz</a></td><td data-label="Type">tar.gz</td></tr>
+<tr><th scope="row">macOS Intel</th><td data-label="File"><a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/zipagent-x86_64-macos.tar.gz">zipagent-x86_64-macos.tar.gz</a></td><td data-label="Type">tar.gz</td></tr>
+<tr><th scope="row">Linux x64</th><td data-label="File"><a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/zipagent-x86_64-linux.tar.gz">zipagent-x86_64-linux.tar.gz</a></td><td data-label="Type">tar.gz</td></tr>
+<tr><th scope="row">Linux ARM64</th><td data-label="File"><a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/zipagent-aarch64-linux.tar.gz">zipagent-aarch64-linux.tar.gz</a></td><td data-label="Type">tar.gz</td></tr>
 </tbody>
 </table>
 
@@ -135,27 +135,27 @@
 <tr><th scope="col">Platform</th><th scope="col">File</th><th scope="col">Type</th></tr>
 </thead>
 <tbody>
-<tr><th scope="row">Windows x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64-setup.exe">ZipAgent-x64-setup.exe</a></td><td data-label="Type">Installer</td></tr>
-<tr><th scope="row">Windows x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64.msi">ZipAgent-x64.msi</a></td><td data-label="Type">MSI installer</td></tr>
-<tr><th scope="row">Windows x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64-portable.zip">ZipAgent-x64-portable.zip</a></td><td data-label="Type">Portable zip</td></tr>
-<tr><th scope="row">macOS Apple Silicon</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-aarch64.dmg">ZipAgent-aarch64.dmg</a></td><td data-label="Type">Disk image</td></tr>
-<tr><th scope="row">macOS Intel</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.dmg">ZipAgent-x86_64.dmg</a></td><td data-label="Type">Disk image</td></tr>
-<tr><th scope="row">Linux x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent_amd64.deb">zipagent_amd64.deb</a></td><td data-label="Type">deb package</td></tr>
-<tr><th scope="row">Linux ARM64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent_arm64.deb">zipagent_arm64.deb</a></td><td data-label="Type">deb package</td></tr>
-<tr><th scope="row">Linux x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent-x86_64.rpm">zipagent-x86_64.rpm</a></td><td data-label="Type">rpm package</td></tr>
-<tr><th scope="row">Linux x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.AppImage">ZipAgent-x86_64.AppImage</a></td><td data-label="Type">AppImage</td></tr>
+<tr><th scope="row">Windows x64</th><td data-label="File"><a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x64-setup.exe">ZipAgent-x64-setup.exe</a></td><td data-label="Type">Installer</td></tr>
+<tr><th scope="row">Windows x64</th><td data-label="File"><a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x64.msi">ZipAgent-x64.msi</a></td><td data-label="Type">MSI installer</td></tr>
+<tr><th scope="row">Windows x64</th><td data-label="File"><a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x64-portable.zip">ZipAgent-x64-portable.zip</a></td><td data-label="Type">Portable zip</td></tr>
+<tr><th scope="row">macOS Apple Silicon</th><td data-label="File"><a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-aarch64.dmg">ZipAgent-aarch64.dmg</a></td><td data-label="Type">Disk image</td></tr>
+<tr><th scope="row">macOS Intel</th><td data-label="File"><a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x86_64.dmg">ZipAgent-x86_64.dmg</a></td><td data-label="Type">Disk image</td></tr>
+<tr><th scope="row">Linux x64</th><td data-label="File"><a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/zipagent_amd64.deb">zipagent_amd64.deb</a></td><td data-label="Type">deb package</td></tr>
+<tr><th scope="row">Linux ARM64</th><td data-label="File"><a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/zipagent_arm64.deb">zipagent_arm64.deb</a></td><td data-label="Type">deb package</td></tr>
+<tr><th scope="row">Linux x64</th><td data-label="File"><a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/zipagent-x86_64.rpm">zipagent-x86_64.rpm</a></td><td data-label="Type">rpm package</td></tr>
+<tr><th scope="row">Linux x64</th><td data-label="File"><a href="https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x86_64.AppImage">ZipAgent-x86_64.AppImage</a></td><td data-label="Type">AppImage</td></tr>
 </tbody>
 </table>
 <p class="note">The MSI installs the same app as the setup, for deployment tools; install one or the other. The portable zip holds the same app and command line tool: unzip it anywhere and run <code>zipagent-gui.exe</code>. From 0.1.12 the macOS app, the dmg and the command line tool are signed with a Developer ID and notarized by Apple; they need macOS 11 or later. The first update from an earlier build may ask once more for access to protected folders, because the signature changed. The Windows downloads are not code-signed yet; they will be signed through the SignPath Foundation, as the <a href="code-signing.html">code signing policy</a> describes. On Windows choose More info, then Run anyway.</p>
 <p>ZipAgent does not use the network. To check that a download is genuine, compare its SHA-256 checksum or verify its signed build provenance: <a href="verify.html">Verify your download</a>.</p>
 
 <p>Or install from a terminal. Linux and macOS:</p>
-<pre><code>curl -fsSL https://raw.githubusercontent.com/manan-khanna/zipagent/main/install.sh | sh</code></pre>
+<pre><code>curl -fsSL https://raw.githubusercontent.com/Manan-Khanna05/zipagent/main/install.sh | sh</code></pre>
 <p>Windows, in PowerShell:</p>
-<pre><code>irm https://raw.githubusercontent.com/manan-khanna/zipagent/main/install.ps1 | iex</code></pre>
-<p>Or, with Rust installed: <code>cargo binstall zipagent</code> downloads the release build, and <code>cargo install zipagent</code> builds it from source. The command line tool is also on PyPI (<code>pipx install zipagent</code>, with RAR support, on Linux, macOS and Windows x64) and in a Nix flake (<code>nix run github:manan-khanna/zipagent</code>).</p>
+<pre><code>irm https://raw.githubusercontent.com/Manan-Khanna05/zipagent/main/install.ps1 | iex</code></pre>
+<p>Or, with Rust installed: <code>cargo binstall zipagent</code> downloads the release build, and <code>cargo install zipagent</code> builds it from source. The command line tool is also on PyPI (<code>pipx install zipagent</code>, with RAR support, on Linux, macOS and Windows x64) and in a Nix flake (<code>nix run github:Manan-Khanna05/zipagent</code>).</p>
 <p>Then run <code>zipagent check game.zip</code> to see whether it fits, and <code>zipagent extract game.zip</code> to extract it. <code>za</code> works as a short name, and <code>man zipagent</code> has the full manual.</p>
-<p><a href="https://github.com/manan-khanna/zipagent/releases">All releases</a></p>
+<p><a href="https://github.com/Manan-Khanna05/zipagent/releases">All releases</a></p>
 </section>
 
 <section aria-labelledby="features">
@@ -220,9 +220,9 @@
 <h3>Is ZipAgent safe?</h3>
 <p>ZipAgent checks that the extraction fits before it changes anything. A file is written and flushed to disk before the part of the archive holding it is cut off, so a crash leaves each file either extracted or still in the archive. Every file's CRC-32 is checked, and a damaged file stops the run. It is open source and makes no network connections. The Mac app is signed with a Developer ID and notarized by Apple, and every download has a SHA-256 checksum and signed build provenance. To check a download is genuine, see <a href="verify.html">Verify your download</a>.</p>
 <h3>Does ZipAgent need internet access?</h3>
-<p>No. ZipAgent has no networking code and no networking library, no telemetry and no accounts, and it never checks for updates itself. It reads the archive on your disk and writes the files next to it. Its CI fails if an HTTP, TLS or socket library enters the dependencies. The desktop app's two links, to the source code and to the latest release under Help, Check for updates, open in your web browser. To extract an archive straight from a URL, <a href="https://github.com/manan-khanna/zipagent-link">ZipAgent Link</a> is a separate open-source tool that checks whether it fits before downloading, resumes the download and then extracts it in place with ZipAgent's engine; ZipAgent itself stays offline.</p>
+<p>No. ZipAgent has no networking code and no networking library, no telemetry and no accounts, and it never checks for updates itself. It reads the archive on your disk and writes the files next to it. Its CI fails if an HTTP, TLS or socket library enters the dependencies. The desktop app's two links, to the source code and to the latest release under Help, Check for updates, open in your web browser. To extract an archive straight from a URL, <a href="https://github.com/Manan-Khanna05/zipagent-link">ZipAgent Link</a> is a separate open-source tool that checks whether it fits before downloading, resumes the download and then extracts it in place with ZipAgent's engine; ZipAgent itself stays offline.</p>
 <h3>Can AI agents use ZipAgent?</h3>
-<p>Yes. ZipAgent has an <a href="https://github.com/manan-khanna/zipagent/blob/main/skills/zipagent/SKILL.md">agent skill</a> for Claude Code and other agents that read the Agent Skills format. In Claude Code, install it with <code>/plugin install zipagent --marketplace manan-khanna/zipagent</code>. When an archive won't fit, or <code>unzip</code> or <code>tar</code> fail with "No space left on device", the agent runs <code>zipagent check</code> first, keeps the archive when there is room, and asks you before extracting in place, since that removes the archive.</p>
+<p>Yes. ZipAgent has an <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/skills/zipagent/SKILL.md">agent skill</a> for Claude Code and other agents that read the Agent Skills format. In Claude Code, install it with <code>/plugin install zipagent --marketplace Manan-Khanna05/zipagent</code>. When an archive won't fit, or <code>unzip</code> or <code>tar</code> fail with "No space left on device", the agent runs <code>zipagent check</code> first, keeps the archive when there is room, and asks you before extracting in place, since that removes the archive.</p>
 <h3>Which archive formats does ZipAgent extract?</h3>
 <p>ZipAgent extracts ZIP (including ZIP64 and self-extracting <code>.exe</code> files), 7z, RAR 5 and RAR 4, plain tar, <code>.tar.gz</code> and <code>.tgz</code>, <code>.tar.bz2</code>, <code>.tbz2</code> and <code>.tbz</code>, <code>.tar.xz</code> and <code>.txz</code>, <code>.tar.zst</code> and <code>.tzst</code>, split <code>.001</code> archives of ZIP or 7z, native split ZIPs (<code>.z01</code>, ..., <code>.zip</code>), and RAR volume sets. It opens password-protected ZIP, 7z and RAR archives. A solid RAR is extracted only while keeping the archive, and so is a <code>.tar.zst</code> made as a single frame, which is what the <code>zstd</code> command writes by default.</p>
 <h3>How much free space does ZipAgent need?</h3>
@@ -245,9 +245,9 @@
 </main>
 
 <footer>
-<p>ZipAgent is licensed under <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-MIT">MIT</a> OR <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-APACHE">Apache-2.0</a>. The downloads decode RAR with UnRAR, under its own <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-UNRAR">license</a>. <a href="https://github.com/manan-khanna/zipagent">Source on GitHub</a>. <a href="verify.html">Verify your download</a>. <a href="code-signing.html">Code signing policy</a>. <a href="https://github.com/manan-khanna/zipagent/issues">Report a bug</a>.</p>
-<p>Made by <a href="https://manan-khanna.dev">Manan</a> (<a href="https://x.com/manan-khanna_the1">@manan-khanna_the1</a>).</p>
-<p>ZipAgent is only distributed from <a href="https://github.com/manan-khanna/zipagent/releases">github.com/manan-khanna/zipagent</a> and this site. Other sites using the name, such as zipagent.com, are not affiliated with this project.</p>
+<p>ZipAgent is licensed under <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/LICENSE-MIT">MIT</a> OR <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/LICENSE-APACHE">Apache-2.0</a>. The downloads decode RAR with UnRAR, under its own <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/LICENSE-UNRAR">license</a>. <a href="https://github.com/Manan-Khanna05/zipagent">Source on GitHub</a>. <a href="verify.html">Verify your download</a>. <a href="code-signing.html">Code signing policy</a>. <a href="https://github.com/Manan-Khanna05/zipagent/issues">Report a bug</a>.</p>
+<p>Made by <a href="https://Manan-Khanna05.dev">Manan</a> (<a href="https://x.com/Manan-Khanna05_the1">@Manan-Khanna05_the1</a>).</p>
+<p>ZipAgent is only distributed from <a href="https://github.com/Manan-Khanna05/zipagent/releases">github.com/Manan-Khanna05/zipagent</a> and this site. Other sites using the name, such as zipagent.com, are not affiliated with this project.</p>
 </footer>
 </div>
 </div>

@@ -36,7 +36,7 @@ pick up where it left off.
 
 The desktop app, the installers and the other ways to install are on
 [zipagent.dev](https://zipagent.dev) and in the
-[README](https://github.com/manan-khanna/zipagent#installation).
+[README](https://github.com/Manan-Khanna05/zipagent#installation).
 
 ## License
 

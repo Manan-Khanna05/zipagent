@@ -11,7 +11,7 @@ edition = "2024"
 # sevenz-rust2 needs 1.93.
 rust-version = "1.93"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/manan-khanna/zipagent"
+repository = "https://github.com/Manan-Khanna05/zipagent"
 homepage = "https://zipagent.dev"
 
 [workspace.dependencies]

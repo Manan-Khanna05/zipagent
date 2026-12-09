@@ -35,7 +35,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-REPO = "manan-khanna/zipagent"
+REPO = "Manan-Khanna05/zipagent"
 PACKAGING = Path(__file__).resolve().parent
 
 # Every release download a manifest points at.

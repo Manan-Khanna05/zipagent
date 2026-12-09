@@ -341,7 +341,7 @@ mod tests {
         let local = local_appdata(tmp.path());
         assert_eq!(
             update_url_for(Some(app.as_path()), Some(local.as_path())),
-            "https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64-setup.exe"
+            "https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x64-setup.exe"
         );
     }
 
@@ -352,7 +352,7 @@ mod tests {
         let local = local_appdata(tmp.path());
         assert_eq!(
             update_url_for(Some(app.as_path()), Some(local.as_path())),
-            "https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64.msi"
+            "https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x64.msi"
         );
     }
 
@@ -364,7 +364,7 @@ mod tests {
         let local = local_appdata(tmp.path());
         assert_eq!(
             update_url_for(Some(app.as_path()), Some(local.as_path())),
-            "https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64-portable.zip"
+            "https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x64-portable.zip"
         );
     }
 
@@ -375,7 +375,7 @@ mod tests {
         let other_case = tmp.path().join("appdata").join("local");
         assert_eq!(
             update_url_for(Some(app.as_path()), Some(other_case.as_path())),
-            "https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64.msi"
+            "https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x64.msi"
         );
     }
 
@@ -385,7 +385,7 @@ mod tests {
         let local = local_appdata(tmp.path());
         assert_eq!(
             update_url_for(None, Some(local.as_path())),
-            "https://github.com/manan-khanna/zipagent/releases/latest"
+            "https://github.com/Manan-Khanna05/zipagent/releases/latest"
         );
     }
 }

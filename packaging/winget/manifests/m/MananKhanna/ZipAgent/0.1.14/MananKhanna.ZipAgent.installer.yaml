@@ -36,7 +36,7 @@ InstallationMetadata:
   DefaultInstallLocation: '%LocalAppData%\Programs\ZipAgent'
 Installers:
 - Architecture: x64
-  InstallerUrl: https://github.com/manan-khanna/zipagent/releases/download/v0.1.14/ZipAgent-x64-setup.exe
+  InstallerUrl: https://github.com/Manan-Khanna05/zipagent/releases/download/v0.1.14/ZipAgent-x64-setup.exe
   InstallerSha256: 08792673B427D6E81AE24E3F1726A2732DCDB2D2E5DAD6AC0A6A3C1A71590C77
   ProductCode: io.github.manankhanna.zipagent_is1
 ManifestType: installer

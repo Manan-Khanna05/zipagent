@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: ZipAgent
 Upstream-Contact: Manan <krbavadiya11@gmail.com>
-Source: https://github.com/manan-khanna/zipagent
+Source: https://github.com/Manan-Khanna05/zipagent
 
 Files: *
 Copyright: 2026 Manan

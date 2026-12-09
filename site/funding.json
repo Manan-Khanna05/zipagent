@@ -20,8 +20,8 @@
         "url": "https://zipagent.dev"
       },
       "repositoryUrl": {
-        "url": "https://github.com/manan-khanna/zipagent",
-        "wellKnown": "https://github.com/manan-khanna/zipagent/blob/main/.well-known/funding-manifest-urls"
+        "url": "https://github.com/Manan-Khanna05/zipagent",
+        "wellKnown": "https://github.com/Manan-Khanna05/zipagent/blob/main/.well-known/funding-manifest-urls"
       },
       "licenses": ["spdx:MIT", "spdx:Apache-2.0"],
       "tags": ["storage", "productivity", "security", "developer-tools", "linux"]
@@ -32,13 +32,13 @@
       {
         "guid": "github-sponsors",
         "type": "payment-provider",
-        "address": "https://github.com/sponsors/manan-khanna",
+        "address": "https://github.com/sponsors/Manan-Khanna05",
         "description": "Monthly or one-time sponsorship through GitHub Sponsors."
       },
       {
         "guid": "buymeacoffee",
         "type": "payment-provider",
-        "address": "https://buymeacoffee.com/manan-khanna",
+        "address": "https://buymeacoffee.com/Manan-Khanna05",
         "description": "One-time support through Buy Me a Coffee."
       },
       {

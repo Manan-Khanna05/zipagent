@@ -1,10 +1,10 @@
 # Governance
 
-ZipAgent has a single maintainer, Manan ([@manan-khanna](https://github.com/manan-khanna)), who makes the final decision on what is merged and released.
+ZipAgent has a single maintainer, Manan ([@Manan-Khanna05](https://github.com/Manan-Khanna05)), who makes the final decision on what is merged and released.
 
 ## How decisions are made
 
-- Work is discussed in the open, in [issues](https://github.com/manan-khanna/zipagent/issues) and pull requests.
+- Work is discussed in the open, in [issues](https://github.com/Manan-Khanna05/zipagent/issues) and pull requests.
 - New formats, and any change to the journal, the batch order or truncation, start with an issue describing the approach, so the crash-safety argument is settled before code is written.
 - Every pull request is reviewed against [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). A change that can lose data is not merged until it has been run for real, with the output compared byte for byte and the crash tests passing on Linux, macOS and Windows.
 - When a proposal is declined, the reason is given in the issue or pull request.

@@ -4,7 +4,7 @@
 
 /// The page that lists every file of the newest release. The app opens it
 /// when it cannot tell which file the running install needs.
-pub const RELEASES: &str = "https://github.com/manan-khanna/zipagent/releases/latest";
+pub const RELEASES: &str = "https://github.com/Manan-Khanna05/zipagent/releases/latest";
 
 /// The newest build of one file of that release, straight from its download
 /// link.
@@ -46,7 +46,7 @@ mod tests {
     fn a_download_link_names_the_file_under_the_latest_release() {
         assert_eq!(
             download_url("ZipAgent-x64.msi"),
-            "https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64.msi"
+            "https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x64.msi"
         );
     }
 }

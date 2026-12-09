@@ -786,7 +786,7 @@ jobs:
       contents: write
       # Signed build provenance: anyone can check that a download was built
       # by this workflow from this repository, with
-      # `gh attestation verify <file> --repo manan-khanna/zipagent`. A copy served
+      # `gh attestation verify <file> --repo Manan-Khanna05/zipagent`. A copy served
       # from anywhere else, altered in any way, fails that check.
       id-token: write
       attestations: write
@@ -810,7 +810,7 @@ jobs:
           BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
         run: |
           # The provenance as a file next to the downloads too, for checking
-          # offline: gh attestation verify <file> --bundle <it> --repo manan-khanna/zipagent
+          # offline: gh attestation verify <file> --bundle <it> --repo Manan-Khanna05/zipagent
           cp "$BUNDLE" "dist/zipagent-$TAG.intoto.jsonl"
           ls -l dist
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then

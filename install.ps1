@@ -1,6 +1,6 @@
 # Installs ZipAgent on Windows from the latest release, or updates it.
 #
-#   irm https://raw.githubusercontent.com/manan-khanna/zipagent/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/Manan-Khanna05/zipagent/main/install.ps1 | iex
 #
 # It downloads the Windows build, checks it against the published checksum,
 # puts it in %LOCALAPPDATA%\Programs\ZipAgent and adds that folder to your
@@ -8,12 +8,12 @@
 #
 # To remove it again:
 #
-#   $env:ZIPAGENT_UNINSTALL = 1; irm https://raw.githubusercontent.com/manan-khanna/zipagent/main/install.ps1 | iex
+#   $env:ZIPAGENT_UNINSTALL = 1; irm https://raw.githubusercontent.com/Manan-Khanna05/zipagent/main/install.ps1 | iex
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$Repo = 'manan-khanna/zipagent'
+$Repo = 'Manan-Khanna05/zipagent'
 $Dir = Join-Path $env:LOCALAPPDATA 'Programs\ZipAgent'
 
 function Get-UserPath {

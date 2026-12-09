@@ -373,7 +373,7 @@ mod tests {
         };
         assert_eq!(
             update_url(),
-            format!("https://github.com/manan-khanna/zipagent/releases/latest/download/{asset}")
+            format!("https://github.com/Manan-Khanna05/zipagent/releases/latest/download/{asset}")
         );
     }
 }

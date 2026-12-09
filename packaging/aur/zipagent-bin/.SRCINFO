@@ -22,8 +22,8 @@ pkgbase = zipagent-bin
 	conflicts = zipagent
 	options = !strip
 	options = !debug
-	source_x86_64 = zipagent-bin-0.1.14-x86_64-linux.tar.gz::https://github.com/manan-khanna/zipagent/releases/download/v0.1.14/zipagent-x86_64-linux.tar.gz
-	source_x86_64 = zipagent-bin-0.1.14-amd64.deb::https://github.com/manan-khanna/zipagent/releases/download/v0.1.14/zipagent_amd64.deb
+	source_x86_64 = zipagent-bin-0.1.14-x86_64-linux.tar.gz::https://github.com/Manan-Khanna05/zipagent/releases/download/v0.1.14/zipagent-x86_64-linux.tar.gz
+	source_x86_64 = zipagent-bin-0.1.14-amd64.deb::https://github.com/Manan-Khanna05/zipagent/releases/download/v0.1.14/zipagent_amd64.deb
 	sha256sums_x86_64 = 20475dc318a501c9e0d7f93a182fd9c4197ab869033382458cb41e105c0713a6
 	sha256sums_x86_64 = 9ce71fe5845ea6770dfb7b11b48136de04b6599ee13a2bbfc61553658d2b53b4
 

@@ -24,7 +24,7 @@
 <meta property="article:modified_time" content="2026-12-03">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"解压这个压缩包需要多少空间？","description":"在浏览器中读取 ZIP、RAR、7z 或 tar 压缩包的文件头，显示普通解压、先解压到临时文件夹的工具，以及 ZipAgent 就地解压各需要多少可用磁盘空间。不上传任何内容。","url":"https://zipagent.dev/zh-space.html","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"inLanguage":"zh-Hans","dateModified":"2026-12-03","author":{"@type":"Person","name":"Manan","url":"https://manan-khanna.dev","sameAs":["https://github.com/manan-khanna","https://x.com/manan-khanna_the1"]}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"ZipAgent","item":"https://zipagent.dev/zh.html"},{"@type":"ListItem","position":2,"name":"解压需要多少空间","item":"https://zipagent.dev/zh-space.html"}]}]}
+{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"解压这个压缩包需要多少空间？","description":"在浏览器中读取 ZIP、RAR、7z 或 tar 压缩包的文件头，显示普通解压、先解压到临时文件夹的工具，以及 ZipAgent 就地解压各需要多少可用磁盘空间。不上传任何内容。","url":"https://zipagent.dev/zh-space.html","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"inLanguage":"zh-Hans","dateModified":"2026-12-03","author":{"@type":"Person","name":"Manan","url":"https://Manan-Khanna05.dev","sameAs":["https://github.com/Manan-Khanna05","https://x.com/Manan-Khanna05_the1"]}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"ZipAgent","item":"https://zipagent.dev/zh.html"},{"@type":"ListItem","position":2,"name":"解压需要多少空间","item":"https://zipagent.dev/zh-space.html"}]}]}
 </script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css?v=7">
@@ -49,8 +49,8 @@
 <p class="label">项目</p>
 <ul>
 <li><a href="verify.html">校验下载文件（英文）</a></li>
-<li><a href="https://github.com/manan-khanna/zipagent">源代码</a></li>
-<li><a href="https://github.com/manan-khanna/zipagent/issues">报告问题</a></li>
+<li><a href="https://github.com/Manan-Khanna05/zipagent">源代码</a></li>
+<li><a href="https://github.com/Manan-Khanna05/zipagent/issues">报告问题</a></li>
 </ul>
 <p class="label">语言</p>
 <ul>
@@ -71,7 +71,7 @@
 </header>
 <main>
 <p class="answer">普通解压需要能放下压缩包里全部内容的可用空间，因为压缩包要一直留在磁盘上，直到解压结束。先把文件解压到同一块磁盘上的临时文件夹的工具，可能需要约两倍的空间。ZipAgent 就地解压，边解压边把压缩包占用的空间还回来，所以它需要的可用空间约为解压内容减去压缩包，再加上它一次释放的最大部分，以及默认保留的 2 GB。在下方选择你的压缩包，即可看到它的三个数字。</p>
-<p class="note">作者：<a href="https://manan-khanna.dev">Manan</a>，<a href="https://github.com/manan-khanna/zipagent">ZipAgent</a>（英文）的开发者。更新于 <time class="nw" datetime="2026-12-03">2026-12-03</time>。</p>
+<p class="note">作者：<a href="https://Manan-Khanna05.dev">Manan</a>，<a href="https://github.com/Manan-Khanna05/zipagent">ZipAgent</a>（英文）的开发者。更新于 <time class="nw" datetime="2026-12-03">2026-12-03</time>。</p>
 
 <section aria-labelledby="calc">
 <h2 id="calc">我的压缩包需要多少空间？</h2>
@@ -151,7 +151,7 @@
 <section aria-labelledby="method">
 <h2 id="method">本页如何算出 ZipAgent 的数字？</h2>
 <p>和 <code>zipagent check</code> 的算法相同。它列出 ZipAgent 每次释放的部分（ZIP、tar 和 RAR 为一个条目），然后从最后一部分到第一部分重放整个解压过程：每一部分加上它的文件，完成后还回它在压缩包中占用的字节。这个累计值达到的最高点就是所需空间，起点是 ZipAgent 开始前保存的索引。在能释放文件中间部分的磁盘上（NTFS、APFS、ext4、XFS、btrfs），一个较大的文件（512 MB 或以上）如果是存储或 deflate 压缩的，还可以边解压边释放；本页按 ZipAgent 的方式计算这一点，并使用 ZipAgent 为你所选文件系统采用的余量。</p>
-<p class="note">核实于 2026-12-03，依据 <a href="https://github.com/manan-khanna/zipagent/blob/main/crates/core/src/engine.rs">ZipAgent 0.1.12 的空间规划代码</a>（英文）。在测试压缩包上（ZIP、ZIP64、自解压 ZIP、两种分卷 ZIP、pax 和 GNU tar、RAR 5 和 RAR 4 分卷，以及 APFS 上一个 700 MB 的存储 ZIP），本页得出的字节数与 <code>zipagent check --json</code> 相同。但它仍标为“约”，因为一些细节（文件系统的块大小、ZIP 条目之间的数据描述符）会让它略有出入。</p>
+<p class="note">核实于 2026-12-03，依据 <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/crates/core/src/engine.rs">ZipAgent 0.1.12 的空间规划代码</a>（英文）。在测试压缩包上（ZIP、ZIP64、自解压 ZIP、两种分卷 ZIP、pax 和 GNU tar、RAR 5 和 RAR 4 分卷，以及 APFS 上一个 700 MB 的存储 ZIP），本页得出的字节数与 <code>zipagent check --json</code> 相同。但它仍标为“约”，因为一些细节（文件系统的块大小、ZIP 条目之间的数据描述符）会让它略有出入。</p>
 </section>
 
 <section aria-labelledby="formats">
@@ -175,7 +175,7 @@
 <section aria-labelledby="private">
 <h2 id="private">本页会上传我的压缩包吗？</h2>
 <p>不会。本页用浏览器的文件接口在你的浏览器中读取压缩包，而且只读取存放文件头的部分：ZIP 读取最后几 KB 和中央目录；tar 和 RAR 读取每个文件头附近的一小块。它会显示读取了多少字节，从不读取整个文件。</p>
-<p>它也无法发送任何内容。本页的 Content-Security-Policy 只允许一个脚本，即本站的 <a href="https://github.com/manan-khanna/zipagent/blob/main/site/space.js"><code>space.js</code></a>，并设置了 <code>connect-src 'none'</code> 和 <code>form-action 'none'</code>，所以浏览器会拒绝脚本发起的任何连接和任何表单提交。与网站其他页面不同，本页没有访问统计。zipagent.dev 的其他页面没有自己的脚本，只有<a href="https://github.com/manan-khanna/zipagent/blob/main/site/README.md">网站 README</a>（英文）中列出的两个访问计数器。</p>
+<p>它也无法发送任何内容。本页的 Content-Security-Policy 只允许一个脚本，即本站的 <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/site/space.js"><code>space.js</code></a>，并设置了 <code>connect-src 'none'</code> 和 <code>form-action 'none'</code>，所以浏览器会拒绝脚本发起的任何连接和任何表单提交。与网站其他页面不同，本页没有访问统计。zipagent.dev 的其他页面没有自己的脚本，只有<a href="https://github.com/Manan-Khanna05/zipagent/blob/main/site/README.md">网站 README</a>（英文）中列出的两个访问计数器。</p>
 </section>
 
 <section aria-labelledby="limits">
@@ -203,8 +203,8 @@
 </main>
 
 <footer>
-<p>ZipAgent 采用 <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-MIT">MIT</a> 或 <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-APACHE">Apache-2.0</a> 许可证。下载版本使用 UnRAR 解码 RAR，UnRAR 遵循其自身的<a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-UNRAR">许可证</a>（英文）。<a href="https://github.com/manan-khanna/zipagent">GitHub 上的源代码</a>（英文）。<a href="verify.html">校验下载文件</a>（英文）。<a href="https://github.com/manan-khanna/zipagent/issues">报告问题</a>（英文）。</p>
-<p>由 <a href="https://manan-khanna.dev">Manan</a>（<a href="https://x.com/manan-khanna_the1">@manan-khanna_the1</a>）制作。</p>
+<p>ZipAgent 采用 <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/LICENSE-MIT">MIT</a> 或 <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/LICENSE-APACHE">Apache-2.0</a> 许可证。下载版本使用 UnRAR 解码 RAR，UnRAR 遵循其自身的<a href="https://github.com/Manan-Khanna05/zipagent/blob/main/LICENSE-UNRAR">许可证</a>（英文）。<a href="https://github.com/Manan-Khanna05/zipagent">GitHub 上的源代码</a>（英文）。<a href="verify.html">校验下载文件</a>（英文）。<a href="https://github.com/Manan-Khanna05/zipagent/issues">报告问题</a>（英文）。</p>
+<p>由 <a href="https://Manan-Khanna05.dev">Manan</a>（<a href="https://x.com/Manan-Khanna05_the1">@Manan-Khanna05_the1</a>）制作。</p>
 <p>ZipAgent 与 WinRAR、7-Zip 及其开发者没有任何关联。</p>
 </footer>
 </div>

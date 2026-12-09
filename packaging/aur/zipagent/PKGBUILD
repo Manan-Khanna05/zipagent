@@ -25,7 +25,7 @@ conflicts=('zipagent-bin')
 # GCC's linker plugin can read, and the Rust link fails with undefined ZSTD_
 # symbols. The release profile already does its own thin LTO.
 options=('!lto')
-source=("$pkgname-$pkgver.tar.gz::https://github.com/manan-khanna/zipagent/archive/refs/tags/v$pkgver.tar.gz")
+source=("$pkgname-$pkgver.tar.gz::https://github.com/Manan-Khanna05/zipagent/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('0ae917bbd33d470431ca53449d615c430cad538365f2fad3f1189c3fbec8fe14')
 
 # rust-toolchain.toml pins the compiler upstream builds releases with; the

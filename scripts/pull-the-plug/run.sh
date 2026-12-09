@@ -306,10 +306,10 @@ summary() {
     if [ "$status" = FAIL ]; then
         if [ $lost -eq 1 ]; then
             printf '\nA file is missing or wrong. Report it privately, as a security advisory, at\n'
-            printf 'https://github.com/manan-khanna/zipagent/security/advisories/new and not in a public issue.\n'
+            printf 'https://github.com/Manan-Khanna05/zipagent/security/advisories/new and not in a public issue.\n'
         else
             printf '\nNo file is missing or wrong, but something else failed. Open an issue at\n'
-            printf 'https://github.com/manan-khanna/zipagent/issues\n'
+            printf 'https://github.com/Manan-Khanna05/zipagent/issues\n'
         fi
         printf 'Attach %s/log, %s/manifest.tsv, %s/actual.tsv and this summary.\n' "$work" "$work" "$work"
         printf 'The work folder is kept as it is.\n'

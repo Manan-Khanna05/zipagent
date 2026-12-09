@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs ZipAgent from the latest release, or updates it. Linux and macOS.
 #
-#   curl -fsSL https://raw.githubusercontent.com/manan-khanna/zipagent/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Manan-Khanna05/zipagent/main/install.sh | sh
 #
 # It downloads the build for this machine, checks it against the published
 # checksum, and puts `zipagent` in ~/.local/bin, with its man page and shell
@@ -15,7 +15,7 @@
 
 set -eu
 
-REPO="manan-khanna/zipagent"
+REPO="Manan-Khanna05/zipagent"
 BIN_DIR="${ZIPAGENT_INSTALL_DIR:-$HOME/.local/bin}"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"

@@ -9,7 +9,7 @@
     ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/manan-khanna/zipagent/releases/download/v0.1.14/zipagent-x86_64-windows.zip",
+            "url": "https://github.com/Manan-Khanna05/zipagent/releases/download/v0.1.14/zipagent-x86_64-windows.zip",
             "hash": "8a0f58a9bd02595a3f9b0d89ffbf4824ccd62d6759e19cd78b140326a9dc5b2d"
         }
     },
@@ -21,12 +21,12 @@
         ]
     ],
     "checkver": {
-        "github": "https://github.com/manan-khanna/zipagent"
+        "github": "https://github.com/Manan-Khanna05/zipagent"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/manan-khanna/zipagent/releases/download/v$version/zipagent-x86_64-windows.zip",
+                "url": "https://github.com/Manan-Khanna05/zipagent/releases/download/v$version/zipagent-x86_64-windows.zip",
                 "hash": {
                     "url": "$url.sha256"
                 }

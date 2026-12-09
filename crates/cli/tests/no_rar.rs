@@ -45,7 +45,7 @@ fn rar_archives_are_refused_untouched() {
         let err = String::from_utf8_lossy(&out.stderr);
         assert!(
             err.contains("does not include RAR support")
-                && err.contains("github.com/manan-khanna/zipagent/releases"),
+                && err.contains("github.com/Manan-Khanna05/zipagent/releases"),
             "{cmd} {name}: {err}"
         );
         assert_unchanged(&before);

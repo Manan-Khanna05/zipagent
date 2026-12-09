@@ -30,7 +30,7 @@ provides=("zipagent=$pkgver")
 conflicts=('zipagent')
 # Upstream already strips both binaries.
 options=('!strip' '!debug')
-_release="https://github.com/manan-khanna/zipagent/releases/download/v$pkgver"
+_release="https://github.com/Manan-Khanna05/zipagent/releases/download/v$pkgver"
 # The release file names carry no version, so they are renamed here to keep
 # the download cache from mixing versions up.
 source_x86_64=("$pkgname-$pkgver-x86_64-linux.tar.gz::$_release/zipagent-x86_64-linux.tar.gz"

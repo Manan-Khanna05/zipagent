@@ -385,12 +385,12 @@ To set it up, on a Mac signed in to the Apple Developer account:
    into a terminal's history, from the folder holding the files:
 
    ```sh
-   base64 -i cert.p12 | gh secret set MACOS_CERT_P12 --repo manan-khanna/zipagent
-   gh secret set MACOS_CERT_PASSWORD --repo manan-khanna/zipagent   # prompts for it
-   gh secret set APPLE_API_KEY_P8 --repo manan-khanna/zipagent < AuthKey_XXXXXXXXXX.p8
-   gh secret set APPLE_API_KEY_ID --repo manan-khanna/zipagent      # prompts: the Key ID
-   gh secret set APPLE_API_ISSUER_ID --repo manan-khanna/zipagent   # prompts: the Issuer ID
-   gh variable set APPLE_TEAM_ID --repo manan-khanna/zipagent --body XXXXXXXXXX
+   base64 -i cert.p12 | gh secret set MACOS_CERT_P12 --repo Manan-Khanna05/zipagent
+   gh secret set MACOS_CERT_PASSWORD --repo Manan-Khanna05/zipagent   # prompts for it
+   gh secret set APPLE_API_KEY_P8 --repo Manan-Khanna05/zipagent < AuthKey_XXXXXXXXXX.p8
+   gh secret set APPLE_API_KEY_ID --repo Manan-Khanna05/zipagent      # prompts: the Key ID
+   gh secret set APPLE_API_ISSUER_ID --repo Manan-Khanna05/zipagent   # prompts: the Issuer ID
+   gh variable set APPLE_TEAM_ID --repo Manan-Khanna05/zipagent --body XXXXXXXXXX
    ```
 
    Then delete `cert.p12` and keep the `.p8` somewhere safe, or revoke the
@@ -402,8 +402,8 @@ To set it up, on a Mac signed in to the Apple Developer account:
    a warning.
 
    ```sh
-   gh variable set SIGN_DRY_RUNS --repo manan-khanna/zipagent --body true
-   gh workflow run release --repo manan-khanna/zipagent --ref <branch>
+   gh variable set SIGN_DRY_RUNS --repo Manan-Khanna05/zipagent --body true
+   gh workflow run release --repo Manan-Khanna05/zipagent --ref <branch>
    ```
 
    `SIGN_DRY_RUNS` also signs the Windows dry runs when SignPath or Azure is
@@ -412,7 +412,7 @@ To set it up, on a Mac signed in to the Apple Developer account:
    the releases:
 
    ```sh
-   gh variable set SIGN_MACOS --repo manan-khanna/zipagent --body true
+   gh variable set SIGN_MACOS --repo Manan-Khanna05/zipagent --body true
    ```
 
 A Developer ID certificate is valid for five years. Apps signed with it
@@ -445,7 +445,7 @@ installed into a fresh venv and smoke tested like the other downloads.
 On a tag, the `pypi` job uploads them after the GitHub release is
 published, with [Trusted
 Publishing](https://docs.pypi.org/trusted-publishers/): PyPI trusts
-`release.yml` in `manan-khanna/zipagent`, run in the `pypi` environment, so no
+`release.yml` in `Manan-Khanna05/zipagent`, run in the `pypi` environment, so no
 API token exists anywhere. It does nothing until the repository variable
 `PUBLISH_PYPI` is `true`. PyPI never lets a file be replaced, so a version
 it already has is skipped; a broken release is fixed with a new version.
@@ -474,7 +474,7 @@ So do this before tagging 0.1.13, and let that release publish it.
    | Field | Value |
    |---|---|
    | PyPI Project Name | `zipagent` |
-   | Owner | `manan-khanna` |
+   | Owner | `Manan-Khanna05` |
    | Repository name | `zipagent` |
    | Workflow name | `release.yml` |
    | Environment name | `pypi` |
@@ -607,18 +607,18 @@ a bot asks for the Microsoft CLA to be signed. Later versions go the same
 way, or with `wingetcreate update MananKhanna.ZipAgent --version <version>
 --urls <setup URL> --submit`.
 
-**Homebrew.** Create a public repository named `manan-khanna/homebrew-tap` and
+**Homebrew.** Create a public repository named `Manan-Khanna05/homebrew-tap` and
 copy `Formula/` and `Casks/` into it:
 
 ```sh
-gh repo create manan-khanna/homebrew-tap --public --clone
+gh repo create Manan-Khanna05/homebrew-tap --public --clone
 cp -r packaging/homebrew/Formula packaging/homebrew/Casks homebrew-tap/
 cd homebrew-tap
 git add Formula Casks
 git commit -m "zipagent 0.1.2"
 git push
-brew install manan-khanna/tap/zipagent           # then check it works
-brew test manan-khanna/tap/zipagent
+brew install Manan-Khanna05/tap/zipagent           # then check it works
+brew test Manan-Khanna05/tap/zipagent
 ```
 
 `homebrew/core/zipagent.rb` is for later. homebrew-core takes software
@@ -632,10 +632,10 @@ so the two don't shadow each other; the cask stays in the tap.
 
 **Scoop.** Create a public bucket repository, for example from
 [ScoopInstaller/BucketTemplate](https://github.com/ScoopInstaller/BucketTemplate),
-named `manan-khanna/scoop-bucket`, and add the manifest as `bucket/zipagent.json`:
+named `Manan-Khanna05/scoop-bucket`, and add the manifest as `bucket/zipagent.json`:
 
 ```sh
-gh repo create manan-khanna/scoop-bucket --public --clone \
+gh repo create Manan-Khanna05/scoop-bucket --public --clone \
     --template ScoopInstaller/BucketTemplate
 cp packaging/scoop/zipagent.json scoop-bucket/bucket/
 cd scoop-bucket

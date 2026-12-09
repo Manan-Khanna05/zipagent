@@ -72,7 +72,7 @@ instead. Windows Sandbox also gives a clean machine for a quick check.
 ## Publish
 
 1. Create an account at <https://community.chocolatey.org/account/Register>.
-   If the user name is not `manan-khanna`, change `<owners>` in the nuspec to it.
+   If the user name is not `Manan-Khanna05`, change `<owners>` in the nuspec to it.
 2. Copy the API key from the account page, then:
 
    ```powershell
@@ -143,7 +143,7 @@ version:
    what name. Treat it as a real finding until the file is shown to be the
    one the release workflow built (the next step).
 2. Reply on the package page with what the file is and how to check it:
-   the build provenance (`gh attestation verify ZipAgent-x64-setup.exe --repo manan-khanna/zipagent`),
+   the build provenance (`gh attestation verify ZipAgent-x64-setup.exe --repo Manan-Khanna05/zipagent`),
    the published `.sha256`, the VirusTotal links on
    <https://zipagent.dev/verify.html>, and that the release workflow builds
    it from the tagged source.

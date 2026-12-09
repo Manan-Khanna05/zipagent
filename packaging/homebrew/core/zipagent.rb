@@ -1,16 +1,16 @@
 # For homebrew-core, which takes only formulae built from source, and only
 # once the repository and the homepage are 30 days old (2026-11-23). Only
-# the command line tool: the desktop app stays a cask in manan-khanna/tap. No
+# the command line tool: the desktop app stays a cask in Manan-Khanna05/tap. No
 # `za` symlink: homebrew-core's `za` formula already owns bin/za. Checked
 # with `brew audit --strict --online`, `brew style`, a source build and
 # `brew test` (Homebrew 7.0.11, 2026-10-30).
 class Zipagent < Formula
   desc "Extract huge archives in place, needing free space only for the contents"
   homepage "https://zipagent.dev"
-  url "https://github.com/manan-khanna/zipagent/archive/refs/tags/v0.1.14.tar.gz"
+  url "https://github.com/Manan-Khanna05/zipagent/archive/refs/tags/v0.1.14.tar.gz"
   sha256 "0ae917bbd33d470431ca53449d615c430cad538365f2fad3f1189c3fbec8fe14"
   license any_of: ["MIT", "Apache-2.0"]
-  head "https://github.com/manan-khanna/zipagent.git", branch: "main"
+  head "https://github.com/Manan-Khanna05/zipagent.git", branch: "main"
 
   depends_on "rust" => :build
 

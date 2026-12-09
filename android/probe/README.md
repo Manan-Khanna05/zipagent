@@ -2,7 +2,7 @@
 
 A measuring tool. It answers one question with numbers from real devices: what does Android's storage let an in-place extractor do, and in particular, what can an app do **without** All files access?
 
-It is not ZipAgent for Android and contains none of `zipagent-core`. It is not released, not published and not supported. Whether and how an Android app gets built depends on what this measures ([#117](https://github.com/manan-khanna/zipagent/issues/117)).
+It is not ZipAgent for Android and contains none of `zipagent-core`. It is not released, not published and not supported. Whether and how an Android app gets built depends on what this measures ([#117](https://github.com/Manan-Khanna05/zipagent/issues/117)).
 
 ## What is here
 

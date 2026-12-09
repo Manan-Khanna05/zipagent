@@ -172,8 +172,8 @@ That output came from an extraction whose files were changed by hand afterwards,
 
 The work folder is kept as it was, for a look at what happened. ZipAgent stopping on its own with an error, without being killed, is a failure too, and the summary shows the end of its log. A space refusal caused by a `--batch-mb` that is too small is reported as such, with exit status 2, and is not a failure.
 
-- **A file is missing or its content is wrong**: report it privately, as a [security advisory](https://github.com/manan-khanna/zipagent/security/advisories/new), not in a public issue, since it means the crash safety failed.
-- **Anything else** (a progress file left behind, a resume that refuses or fails, an archive that is not deleted): open an [issue](https://github.com/manan-khanna/zipagent/issues).
+- **A file is missing or its content is wrong**: report it privately, as a [security advisory](https://github.com/Manan-Khanna05/zipagent/security/advisories/new), not in a public issue, since it means the crash safety failed.
+- **Anything else** (a progress file left behind, a resume that refuses or fails, an archive that is not deleted): open an [issue](https://github.com/Manan-Khanna05/zipagent/issues).
 
 Attach the summary, `log`, `manifest.tsv` and `actual.tsv` from the work folder, `fixture.info`, and say which system, which file system, which kind of drive (internal, USB stick, USB hard drive, network share) and which cut. For a power cut or a USB pull, also the drive's model: some cheap drives report writes as safely stored while they are still in a volatile cache, and lose them when the power goes, whatever a program does.
 

@@ -37,10 +37,10 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://zipagent.dev"
-Source = "https://github.com/manan-khanna/zipagent"
-Issues = "https://github.com/manan-khanna/zipagent/issues"
-Changelog = "https://github.com/manan-khanna/zipagent/releases"
-Documentation = "https://github.com/manan-khanna/zipagent#usage"
+Source = "https://github.com/Manan-Khanna05/zipagent"
+Issues = "https://github.com/Manan-Khanna05/zipagent/issues"
+Changelog = "https://github.com/Manan-Khanna05/zipagent/releases"
+Documentation = "https://github.com/Manan-Khanna05/zipagent#usage"
 
 [tool.maturin]
 bindings = "bin"

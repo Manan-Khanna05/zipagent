@@ -317,10 +317,10 @@ function Write-Summary([string]$Status) {
         Write-Host ''
         if ($script:lost) {
             Write-Host 'A file is missing or wrong. Report it privately, as a security advisory, at'
-            Write-Host 'https://github.com/manan-khanna/zipagent/security/advisories/new and not in a public issue.'
+            Write-Host 'https://github.com/Manan-Khanna05/zipagent/security/advisories/new and not in a public issue.'
         } else {
             Write-Host 'No file is missing or wrong, but something else failed. Open an issue at'
-            Write-Host 'https://github.com/manan-khanna/zipagent/issues'
+            Write-Host 'https://github.com/Manan-Khanna05/zipagent/issues'
         }
         Write-Host "Attach the log, manifest.tsv and actual.tsv from $($script:Work) and this summary."
         Write-Host 'The work folder is kept as it is.'

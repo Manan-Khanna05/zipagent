@@ -30,8 +30,8 @@ Before submitting:
 
 1. nixpkgs needs a maintainer for a new package: add yourself to
    `maintainers/maintainer-list.nix` in a first commit
-   (`maintainers: add manan-khanna`), then set
-   `maintainers = with lib.maintainers; [ manan-khanna ];`.
+   (`maintainers: add Manan-Khanna05`), then set
+   `maintainers = with lib.maintainers; [ Manan-Khanna05 ];`.
 2. Read nixpkgs' CONTRIBUTING, including its policy on disclosing automated or
    AI assistance in commits.
 3. Commit as `zipagent: init at <version>` and open the PR with their template.

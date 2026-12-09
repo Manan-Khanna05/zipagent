@@ -5,10 +5,10 @@
   "description": "Extract ZIP, 7z, RAR and tar archives on a nearly full disk: check the fit first, keep the archive when there is room, and ask before extracting in place.",
   "author": {
     "name": "Manan",
-    "url": "https://github.com/manan-khanna"
+    "url": "https://github.com/Manan-Khanna05"
   },
   "homepage": "https://zipagent.dev",
-  "repository": "https://github.com/manan-khanna/zipagent",
+  "repository": "https://github.com/Manan-Khanna05/zipagent",
   "license": "MIT OR Apache-2.0",
   "keywords": ["archive", "zip", "7z", "rar", "tar", "extract", "disk-space", "in-place"]
 }

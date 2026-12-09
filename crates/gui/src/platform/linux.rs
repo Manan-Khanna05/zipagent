@@ -127,7 +127,7 @@ mod tests {
     fn an_appimage_downloads_the_new_appimage() {
         assert_eq!(
             update_url_for(true, true),
-            "https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.AppImage"
+            "https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x86_64.AppImage"
         );
     }
 
@@ -135,7 +135,7 @@ mod tests {
     fn an_appimage_on_arm_opens_the_release_page() {
         assert_eq!(
             update_url_for(true, false),
-            "https://github.com/manan-khanna/zipagent/releases/latest"
+            "https://github.com/Manan-Khanna05/zipagent/releases/latest"
         );
     }
 
@@ -143,7 +143,7 @@ mod tests {
     fn a_package_install_opens_the_release_page() {
         assert_eq!(
             update_url_for(false, true),
-            "https://github.com/manan-khanna/zipagent/releases/latest"
+            "https://github.com/Manan-Khanna05/zipagent/releases/latest"
         );
     }
 }

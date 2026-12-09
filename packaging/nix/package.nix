@@ -60,7 +60,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   meta = {
     description = "Extract huge archives in place, needing free space only for the contents";
     homepage = "https://zipagent.dev";
-    changelog = "https://github.com/manan-khanna/zipagent/releases/tag/v${finalAttrs.version}";
+    changelog = "https://github.com/Manan-Khanna05/zipagent/releases/tag/v${finalAttrs.version}";
     license = with lib.licenses;
       AND (
         [(OR [mit asl20])]

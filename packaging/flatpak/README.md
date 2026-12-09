@@ -163,7 +163,7 @@ appstreamcli validate packaging/flatpak/io.github.manankhanna.zipagent.metainfo.
    authentication must be on, and the invitation expires after a week.
    Later updates are pull requests to that repository.
 6. After the first publish, log in to flathub.org with the GitHub account
-   that owns `manan-khanna/zipagent` to verify the app; an `io.github.` ID is
+   that owns `Manan-Khanna05/zipagent` to verify the app; an `io.github.` ID is
    verified through that account.
 
 ## New version

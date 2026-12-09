@@ -30,7 +30,7 @@ ZipAgent is dual licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACH
 You need [Rust](https://rustup.rs). The version is pinned in `rust-toolchain.toml` and installs itself on the first build.
 
 ```sh
-git clone https://github.com/manan-khanna/zipagent.git
+git clone https://github.com/Manan-Khanna05/zipagent.git
 cd zipagent
 git config core.hooksPath .githooks
 ```
@@ -175,7 +175,7 @@ When you change the app's text, mark it with `@tr()` and update every catalog in
 
 ## Reporting bugs
 
-Use the [bug report form](https://github.com/manan-khanna/zipagent/issues/new/choose). If an extraction failed midway, keep the `.zipagent`, `.zipagent-tail` and `.zipagent-folders` files next to the archive: they are needed to resume, and they help diagnose what happened.
+Use the [bug report form](https://github.com/Manan-Khanna05/zipagent/issues/new/choose). If an extraction failed midway, keep the `.zipagent`, `.zipagent-tail` and `.zipagent-folders` files next to the archive: they are needed to resume, and they help diagnose what happened.
 
 ## Code of conduct
 

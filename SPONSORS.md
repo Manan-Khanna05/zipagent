@@ -4,8 +4,8 @@ ZipAgent is free and open source, and it stays that way. The app has no paywall,
 
 ## How to sponsor
 
-- [GitHub Sponsors](https://github.com/sponsors/manan-khanna), monthly or once.
-- [Buy Me a Coffee](https://buymeacoffee.com/manan-khanna), once.
+- [GitHub Sponsors](https://github.com/sponsors/Manan-Khanna05), monthly or once.
+- [Buy Me a Coffee](https://buymeacoffee.com/Manan-Khanna05), once.
 - Companies, grants and bank transfers: email [sponsor@zipagent.dev](mailto:sponsor@zipagent.dev).
 
 [zipagent.dev/sponsor.html](https://zipagent.dev/sponsor.html) has the same options and the project's current numbers. The funding goals are also published in machine-readable form in [funding.json](https://zipagent.dev/funding.json).
@@ -28,4 +28,4 @@ How decisions are made and how sponsor money is spent is described in [GOVERNANC
 
 ## Sponsors
 
-No sponsors are listed yet. [Be the first](https://github.com/sponsors/manan-khanna).
+No sponsors are listed yet. [Be the first](https://github.com/sponsors/Manan-Khanna05).

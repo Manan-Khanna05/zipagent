@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes go into the latest release, and into `main` until the next one. Older releases are not patched; update to the latest from the [releases page](https://github.com/manan-khanna/zipagent/releases/latest).
+Security fixes go into the latest release, and into `main` until the next one. Older releases are not patched; update to the latest from the [releases page](https://github.com/Manan-Khanna05/zipagent/releases/latest).
 
 | Version | Supported |
 |---|---|
@@ -11,7 +11,7 @@ Security fixes go into the latest release, and into `main` until the next one. O
 
 ## Reporting a vulnerability
 
-Report vulnerabilities privately through GitHub's [private vulnerability reporting](https://github.com/manan-khanna/zipagent/security/advisories/new) (the Security tab, then "Report a vulnerability"). Do not open a public issue.
+Report vulnerabilities privately through GitHub's [private vulnerability reporting](https://github.com/Manan-Khanna05/zipagent/security/advisories/new) (the Security tab, then "Report a vulnerability"). Do not open a public issue.
 
 You can expect an initial response within seven days. Once the issue is confirmed, a fix is prepared privately and published together with an advisory. Reporters are credited unless they prefer otherwise.
 
@@ -33,13 +33,13 @@ Findings from automated scanners are accepted only when they have been confirmed
 From 0.1.12 the macOS app, dmg and command line tool are signed with a Developer ID ("Developer ID Application: Manan (YUM7LHFL47)") and notarized by Apple; `spctl -a -t open --context context:primary-signature -vv ZipAgent-aarch64.dmg` shows `source=Notarized Developer ID`. The Windows files are not code-signed yet (signing through the SignPath Foundation is in progress), so Windows SmartScreen and a few antivirus engines that score unknown programs can warn about them. To check that any file is genuine:
 
 - **Checksum:** every release file has a `.sha256` file next to it. Compare with `Get-FileHash <file>` in PowerShell, `sha256sum -c <file>.sha256` on Linux or `shasum -a 256 -c <file>.sha256` on macOS.
-- **Build provenance:** every release file from 0.1.3 on has a signed attestation that it was built by this repository's release workflow from the release tag. Check it with `gh attestation verify <file> --repo manan-khanna/zipagent`, and add `--signer-workflow manan-khanna/zipagent/.github/workflows/release.yml --source-ref refs/tags/v<version>` to also require that workflow and that tag.
+- **Build provenance:** every release file from 0.1.3 on has a signed attestation that it was built by this repository's release workflow from the release tag. Check it with `gh attestation verify <file> --repo Manan-Khanna05/zipagent`, and add `--signer-workflow Manan-Khanna05/zipagent/.github/workflows/release.yml --source-ref refs/tags/v<version>` to also require that workflow and that tag.
 - **No networking in the programs:** before a release is published, its Windows and macOS programs are checked to import no networking library or socket function ([no-network.py](.github/scripts/no-network.py)).
 - **From source:** `cargo install zipagent` builds the command-line tool from the published source.
 
 [Verify your download](https://zipagent.dev/verify.html) has the commands in full and the SHA-256 of every file in the latest release, each with a link to its VirusTotal report.
 
-Dependencies are checked in CI against the RustSec advisory database, an allow list of licenses, and crates.io as the only source. The repository's practices are scored by [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/manan-khanna/zipagent).
+Dependencies are checked in CI against the RustSec advisory database, an allow list of licenses, and crates.io as the only source. The repository's practices are scored by [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/Manan-Khanna05/zipagent).
 
 ## Threat model
 

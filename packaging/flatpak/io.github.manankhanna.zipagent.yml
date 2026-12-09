@@ -79,7 +79,7 @@ modules:
       - install -Dm644 -t /app/share/licenses/io.github.manankhanna.zipagent LICENSE-MIT LICENSE-APACHE
     sources:
       - type: git
-        url: https://github.com/manan-khanna/zipagent.git
+        url: https://github.com/Manan-Khanna05/zipagent.git
         tag: v0.1.8
         commit: c99cb5e997685e82a30b47928020d0a1bd315aa8
         x-checker-data:

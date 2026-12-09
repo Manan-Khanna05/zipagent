@@ -339,7 +339,7 @@ pub fn no_rar() -> anyhow::Error {
     anyhow::anyhow!(
         "this build of ZipAgent does not include RAR support, and the archive was not \
          modified. Download the release build from zipagent.dev or \
-         github.com/manan-khanna/zipagent/releases"
+         github.com/Manan-Khanna05/zipagent/releases"
     )
 }
 

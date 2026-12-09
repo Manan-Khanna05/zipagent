@@ -51,7 +51,7 @@ const LONG_ABOUT: &str = long_about!(
 #[cfg(not(feature = "rar"))]
 const LONG_ABOUT: &str = long_about!(
     ". This build does not include RAR support; the release builds from zipagent.dev \
-     and github.com/manan-khanna/zipagent/releases do."
+     and github.com/Manan-Khanna05/zipagent/releases do."
 );
 
 const AFTER_LONG_HELP: &str = "\

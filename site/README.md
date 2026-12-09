@@ -31,7 +31,7 @@ Then open http://127.0.0.1:8000. The 404 page is not served for unknown paths by
 ## Before going live
 
 - The download links point at `releases/latest/download/<file>` and the install commands at `install.sh` and `install.ps1` on `main`. Both work only once the first release and the install scripts exist.
-- The site lives at `https://zipagent.dev`, a domain verified for the `manan-khanna` GitHub account. That address is written in `sitemap.xml`, `robots.txt` and the canonical, `og:url` and `og:image` tags of `index.html`.
+- The site lives at `https://zipagent.dev`, a domain verified for the `Manan-Khanna05` GitHub account. That address is written in `sitemap.xml`, `robots.txt` and the canonical, `og:url` and `og:image` tags of `index.html`.
 - After any change to `style.css`, bump the `?v=` number where every HTML page links it (`index.html`, `verify.html`, `404.html` and the guides). The CSS is cached for a year.
 
 ## After each deploy
@@ -60,7 +60,7 @@ Then update the version in two places by hand: `softwareVersion` in the structur
 
 1. In the repository, open Settings, Pages, and set Source to "GitHub Actions".
 2. Open the Actions tab, pick the `pages` workflow, and click "Run workflow" on `main`.
-3. The site is published at `https://zipagent.dev` (Settings, Pages, Custom domain; DNS is a `CNAME` to `manan-khanna.github.io` on Cloudflare, DNS only). `manan-khanna.github.io/zipagent/` redirects there.
+3. The site is published at `https://zipagent.dev` (Settings, Pages, Custom domain; DNS is a `CNAME` to `Manan-Khanna05.github.io` on Cloudflare, DNS only). `Manan-Khanna05.github.io/zipagent/` redirects there.
 
 The workflow (`.github/workflows/pages.yml`) only runs when started by hand. To deploy on every push to `main` that touches the site, add this under `on:`:
 

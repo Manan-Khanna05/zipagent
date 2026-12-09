@@ -20,8 +20,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/manan-khanna/zipagent/actions/workflows/ci.yml"><img src="https://github.com/manan-khanna/zipagent/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://scorecard.dev/viewer/?uri=github.com/manan-khanna/zipagent"><img src="https://api.scorecard.dev/projects/github.com/manan-khanna/zipagent/badge" alt="OpenSSF Scorecard" /></a>
+  <a href="https://github.com/Manan-Khanna05/zipagent/actions/workflows/ci.yml"><img src="https://github.com/Manan-Khanna05/zipagent/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/Manan-Khanna05/zipagent"><img src="https://api.scorecard.dev/projects/github.com/Manan-Khanna05/zipagent/badge" alt="OpenSSF Scorecard" /></a>
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg" alt="MIT or Apache-2.0 licensed" /></a>
   <img src="https://img.shields.io/badge/platform-linux%20%7C%20windows%20%7C%20macos-blue.svg" alt="Linux, Windows and macOS" />
 </p>
@@ -39,9 +39,9 @@ It checks that the extraction will fit before it changes anything, keeps a safet
 ### Get it
 
 > [!IMPORTANT]
-> ZipAgent is only distributed from this repository's [releases](https://github.com/manan-khanna/zipagent/releases) and its site, [zipagent.dev](https://zipagent.dev). Other sites using the name, such as zipagent.com, are not affiliated with this project.
+> ZipAgent is only distributed from this repository's [releases](https://github.com/Manan-Khanna05/zipagent/releases) and its site, [zipagent.dev](https://zipagent.dev). Other sites using the name, such as zipagent.com, are not affiliated with this project.
 
-No coding needed. **[Download for Windows](https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64-setup.exe)** (Windows 10 and 11), or for [macOS (Apple Silicon)](https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-aarch64.dmg), [macOS (Intel)](https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.dmg) and [Linux](#installation).
+No coding needed. **[Download for Windows](https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x64-setup.exe)** (Windows 10 and 11), or for [macOS (Apple Silicon)](https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-aarch64.dmg), [macOS (Intel)](https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x86_64.dmg) and [Linux](#installation).
 
 1. Run the installer. Windows may show "Windows protected your PC" because the Windows downloads are not code-signed yet: choose **More info**, then **Run anyway**. On a Mac the app is signed and notarized, so at most macOS asks once whether to open an app downloaded from the internet.
 2. Right-click the archive, choose **ZipAgent**, then **Extract here**. On Windows 11 the menu is under **Show more options**. On macOS the entries are under **Quick Actions**, once the menu is [turned on](#right-click-menu-on-macos) and the ZipAgent actions are ticked once under **Quick Actions**, **Customise…** (macOS adds them turned off). To pick the destination folder first, choose **Extract files…** instead.
@@ -105,19 +105,19 @@ The extra space ZipAgent needs beyond the output is about the size of the larges
 
 ### Desktop app
 
-Download from the [latest release](https://github.com/manan-khanna/zipagent/releases/latest):
+Download from the [latest release](https://github.com/Manan-Khanna05/zipagent/releases/latest):
 
 | System | File |
 |---|---|
-| Windows 10 and 11 (x64) | [`ZipAgent-x64-setup.exe`](https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64-setup.exe): installs per user, no admin rights, adds the right-click menu |
-| Windows 10 and 11 (x64), MSI | [`ZipAgent-x64.msi`](https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64.msi): the same app and install as the setup, as a Windows Installer package for deployment tools and `msiexec /i ZipAgent-x64.msi /qn`. Install one or the other |
-| Windows 10 and 11 (x64), portable | [`ZipAgent-x64-portable.zip`](https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64-portable.zip): the same app and command line tool with nothing to install. Unzip it anywhere and run `zipagent-gui.exe`; Settings > Integration, "Show in the Explorer context menu" adds the right-click entries for that location |
-| macOS, Apple Silicon | [`ZipAgent-aarch64.dmg`](https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-aarch64.dmg) |
-| macOS, Intel | [`ZipAgent-x86_64.dmg`](https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.dmg) |
-| Debian, Ubuntu (x64) | [`zipagent_amd64.deb`](https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent_amd64.deb): install with `sudo apt install ./zipagent_amd64.deb` |
-| Debian, Ubuntu (ARM64) | [`zipagent_arm64.deb`](https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent_arm64.deb): install with `sudo apt install ./zipagent_arm64.deb` |
-| Fedora, openSUSE | [`zipagent-x86_64.rpm`](https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent-x86_64.rpm) |
-| Any Linux | [`ZipAgent-x86_64.AppImage`](https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.AppImage) |
+| Windows 10 and 11 (x64) | [`ZipAgent-x64-setup.exe`](https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x64-setup.exe): installs per user, no admin rights, adds the right-click menu |
+| Windows 10 and 11 (x64), MSI | [`ZipAgent-x64.msi`](https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x64.msi): the same app and install as the setup, as a Windows Installer package for deployment tools and `msiexec /i ZipAgent-x64.msi /qn`. Install one or the other |
+| Windows 10 and 11 (x64), portable | [`ZipAgent-x64-portable.zip`](https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x64-portable.zip): the same app and command line tool with nothing to install. Unzip it anywhere and run `zipagent-gui.exe`; Settings > Integration, "Show in the Explorer context menu" adds the right-click entries for that location |
+| macOS, Apple Silicon | [`ZipAgent-aarch64.dmg`](https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-aarch64.dmg) |
+| macOS, Intel | [`ZipAgent-x86_64.dmg`](https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x86_64.dmg) |
+| Debian, Ubuntu (x64) | [`zipagent_amd64.deb`](https://github.com/Manan-Khanna05/zipagent/releases/latest/download/zipagent_amd64.deb): install with `sudo apt install ./zipagent_amd64.deb` |
+| Debian, Ubuntu (ARM64) | [`zipagent_arm64.deb`](https://github.com/Manan-Khanna05/zipagent/releases/latest/download/zipagent_arm64.deb): install with `sudo apt install ./zipagent_arm64.deb` |
+| Fedora, openSUSE | [`zipagent-x86_64.rpm`](https://github.com/Manan-Khanna05/zipagent/releases/latest/download/zipagent-x86_64.rpm) |
+| Any Linux | [`ZipAgent-x86_64.AppImage`](https://github.com/Manan-Khanna05/zipagent/releases/latest/download/ZipAgent-x86_64.AppImage) |
 
 The installers also put the `zipagent` command (and its short name `za`) on your `PATH`. From 0.1.12 the macOS app, the dmg and the command line tool are signed with a Developer ID and notarized by Apple, so they open without a warning beyond the usual question about an app downloaded from the internet (macOS 11 or later). The first update from an earlier build may ask once more for access to protected folders, because the signature changed. The Windows installers are not code-signed yet: choose **More info**, then **Run anyway**.
 
@@ -140,13 +140,13 @@ Services can also be turned off in System Settings (System Preferences on macOS 
 Linux and macOS:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/manan-khanna/zipagent/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Manan-Khanna05/zipagent/main/install.sh | sh
 ```
 
 Windows, in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/manan-khanna/zipagent/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/Manan-Khanna05/zipagent/main/install.ps1 | iex
 ```
 
 Both download the build for your machine from the latest release, check it against its published SHA-256 checksum, and install `zipagent` and `za` for your user only, with the man page and shell completions. No root or administrator rights.
@@ -154,7 +154,7 @@ Both download the build for your machine from the latest release, check it again
 Every release file from 0.1.3 on carries signed build provenance. To check that a download really was built from this repository by its release workflow, wherever you got it:
 
 ```sh
-gh attestation verify ZipAgent-x64-setup.exe --repo manan-khanna/zipagent
+gh attestation verify ZipAgent-x64-setup.exe --repo Manan-Khanna05/zipagent
 ```
 
 ### Package managers
@@ -165,16 +165,16 @@ Homebrew, Scoop and Chocolatey are live. winget is in review, and the AUR packag
 |---|---|---|
 | Arch Linux (AUR) | Not published yet. Until then, use the AppImage or the install script | App and CLI |
 | Windows (winget) | In review; until it is accepted, use the setup | App and CLI, same as the setup |
-| Linux and macOS (Nix) | `nix run github:manan-khanna/zipagent` (add `#zipagent-rar` for RAR) | CLI |
+| Linux and macOS (Nix) | `nix run github:Manan-Khanna05/zipagent` (add `#zipagent-rar` for RAR) | CLI |
 | Linux, macOS and Windows (pip) | `pipx install zipagent` | CLI, with RAR |
 | Windows (Chocolatey) | `choco install zipagent` | App and CLI, same as the setup |
-| Windows (Scoop) | `scoop bucket add manan-khanna https://github.com/manan-khanna/scoop-bucket`, then `scoop install manan-khanna/zipagent` | CLI |
-| macOS and Linux (Homebrew) | `brew install manan-khanna/tap/zipagent` | CLI |
-| macOS (Homebrew) | `brew install --cask manan-khanna/tap/zipagent` | App and CLI |
+| Windows (Scoop) | `scoop bucket add Manan-Khanna05 https://github.com/Manan-Khanna05/scoop-bucket`, then `scoop install Manan-Khanna05/zipagent` | CLI |
+| macOS and Linux (Homebrew) | `brew install Manan-Khanna05/tap/zipagent` | CLI |
+| macOS (Homebrew) | `brew install --cask Manan-Khanna05/tap/zipagent` | App and CLI |
 
 ### Updating
 
-**Help > Check for updates** opens the download for the install the app is running: the setup, the MSI or the portable zip on Windows, the dmg for the Mac's architecture, and the AppImage when the app was started from one. Anywhere else it opens the [latest release](https://github.com/manan-khanna/zipagent/releases/latest) so you can pick the file. The app itself makes no network connections; the browser it opens does the download.
+**Help > Check for updates** opens the download for the install the app is running: the setup, the MSI or the portable zip on Windows, the dmg for the Mac's architecture, and the AppImage when the app was started from one. Anywhere else it opens the [latest release](https://github.com/Manan-Khanna05/zipagent/releases/latest) so you can pick the file. The app itself makes no network connections; the browser it opens does the download.
 
 The setup, the MSI, the portable zip, the deb and the rpm update by downloading the new file and installing or unpacking it over the old one. Replace the old AppImage with the new one, and run the install script again to update a command line installed that way.
 
@@ -185,8 +185,8 @@ winget upgrade MananKhanna.ZipAgent          # once winget accepts the package
 choco upgrade zipagent
 scoop update zipagent
 pipx upgrade zipagent
-brew upgrade manan-khanna/tap/zipagent        # command line
-brew upgrade --cask manan-khanna/tap/zipagent # app
+brew upgrade Manan-Khanna05/tap/zipagent        # command line
+brew upgrade --cask Manan-Khanna05/tap/zipagent # app
 ```
 
 winget and Chocolatey install the same setup as a manual install, so the app cannot tell them apart and opens the setup too.
@@ -214,13 +214,13 @@ This installs the command line tool from [PyPI](https://pypi.org/project/zipagen
 Run ZipAgent directly:
 
 ```sh
-nix run github:manan-khanna/zipagent
+nix run github:Manan-Khanna05/zipagent
 ```
 
 Or install it into your profile:
 
 ```sh
-nix profile install github:manan-khanna/zipagent
+nix profile install github:Manan-Khanna05/zipagent
 ```
 
 The default package does not include RAR support. To enable it use the
@@ -229,13 +229,13 @@ The default package does not include RAR support. To enable it use the
 Run it with:
 
 ```sh
-nix run github:manan-khanna/zipagent#zipagent-rar
+nix run github:Manan-Khanna05/zipagent#zipagent-rar
 ```
 
 You can also install it into your profile:
 
 ```sh
-nix profile install github:manan-khanna/zipagent#zipagent-rar
+nix profile install github:Manan-Khanna05/zipagent#zipagent-rar
 ```
 
 ### From source
@@ -243,7 +243,7 @@ nix profile install github:manan-khanna/zipagent#zipagent-rar
 With [Rust](https://rustup.rs) (the version is pinned in `rust-toolchain.toml` and installed automatically):
 
 ```sh
-git clone https://github.com/manan-khanna/zipagent.git
+git clone https://github.com/Manan-Khanna05/zipagent.git
 cd zipagent
 cargo build --release
 ```
@@ -263,7 +263,7 @@ zipagent man > ~/.local/share/man/man1/zipagent.1    # then: man zipagent
 
 ## Android
 
-There is no official ZipAgent app for Android yet. Work on one is in progress and has no release date: [zipagent.dev/android.html](https://zipagent.dev/android.html) has the status, and progress is posted in [#117](https://github.com/manan-khanna/zipagent/issues/117).
+There is no official ZipAgent app for Android yet. Work on one is in progress and has no release date: [zipagent.dev/android.html](https://zipagent.dev/android.html) has the status, and progress is posted in [#117](https://github.com/Manan-Khanna05/zipagent/issues/117).
 
 ### Community ports
 
@@ -459,7 +459,7 @@ ZipAgent lists the archives it found and asks once before extracting them, since
 
 ### From a URL
 
-ZipAgent itself never touches the network. To extract an archive straight from a URL, [ZipAgent Link](https://github.com/manan-khanna/zipagent-link) is a separate tool built on the same engine: it checks whether the archive fits before downloading it, resumes an interrupted download, verifies it, then extracts it in place.
+ZipAgent itself never touches the network. To extract an archive straight from a URL, [ZipAgent Link](https://github.com/Manan-Khanna05/zipagent-link) is a separate tool built on the same engine: it checks whether the archive fits before downloading it, resumes an interrupted download, verifies it, then extracts it in place.
 
 ```sh
 cargo install zipagent-link
@@ -704,14 +704,14 @@ With several archives, the status is that of the first archive that did not succ
 [skills/zipagent/SKILL.md](skills/zipagent/SKILL.md) is an agent skill for Claude Code and other agents that read the Agent Skills format. It tells an agent to reach for ZipAgent when an archive won't fit, to run `zipagent check --json` first, to keep the archive when there is room, and to ask you before extracting in place, since that removes the archive. To install it in Claude Code, as a plugin that updates with ZipAgent:
 
 ```
-/plugin install zipagent --marketplace manan-khanna/zipagent
+/plugin install zipagent --marketplace Manan-Khanna05/zipagent
 ```
 
-On Claude Code before 2.1.275, run `/plugin marketplace add manan-khanna/zipagent`, then `/plugin install zipagent@zipagent`. To copy the skill by hand instead, or for another agent that reads skills from a folder:
+On Claude Code before 2.1.275, run `/plugin marketplace add Manan-Khanna05/zipagent`, then `/plugin install zipagent@zipagent`. To copy the skill by hand instead, or for another agent that reads skills from a folder:
 
 ```sh
 mkdir -p ~/.claude/skills/zipagent
-curl -fsSL https://raw.githubusercontent.com/manan-khanna/zipagent/main/skills/zipagent/SKILL.md -o ~/.claude/skills/zipagent/SKILL.md
+curl -fsSL https://raw.githubusercontent.com/Manan-Khanna05/zipagent/main/skills/zipagent/SKILL.md -o ~/.claude/skills/zipagent/SKILL.md
 ```
 
 The skill only tells the agent how to use ZipAgent; the agent still needs the `zipagent` command (see [Installation](#installation)) and asks for it if it's missing.
@@ -742,7 +742,7 @@ The Windows release files are not code-signed yet, and some antivirus engines th
 To check that a download is genuine, compare its SHA-256 with the `.sha256` file next to it, or verify that this repository's release workflow built it:
 
 ```sh
-gh attestation verify ZipAgent-x64-setup.exe --repo manan-khanna/zipagent
+gh attestation verify ZipAgent-x64-setup.exe --repo Manan-Khanna05/zipagent
 ```
 
 [Verify your download](https://zipagent.dev/verify.html) has the commands for every system and the checksum of every release file, each with its VirusTotal report. Or build it yourself: `cargo install zipagent`.
@@ -783,11 +783,11 @@ Pull requests and bug reports from people are held to the same rules, and are ve
 
 ## Star history
 
-<a href="https://star-history.com/#manan-khanna/zipagent&Date">
+<a href="https://star-history.com/#Manan-Khanna05/zipagent&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=manan-khanna/zipagent&type=Date&theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=manan-khanna/zipagent&type=Date" />
-    <img alt="Star history of manan-khanna/zipagent" src="https://api.star-history.com/svg?repos=manan-khanna/zipagent&type=Date" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Manan-Khanna05/zipagent&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Manan-Khanna05/zipagent&type=Date" />
+    <img alt="Star history of Manan-Khanna05/zipagent" src="https://api.star-history.com/svg?repos=Manan-Khanna05/zipagent&type=Date" />
   </picture>
 </a>
 
@@ -795,13 +795,13 @@ Pull requests and bug reports from people are held to the same rules, and are ve
 
 ZipAgent is free and open source, and it stays that way: no paywall, no ads and no sponsor logos in the app. Sponsorship pays for part-time maintenance (reviews, releases and support), an independent security review of the code that frees archive space, and new formats such as single-frame `.tar.zst`.
 
-Sponsor through [GitHub Sponsors](https://github.com/sponsors/manan-khanna), or see [zipagent.dev/sponsor.html](https://zipagent.dev/sponsor.html) for every option, including company sponsorship. [SPONSORS.md](SPONSORS.md) has the sponsor policy and the list of sponsors.
+Sponsor through [GitHub Sponsors](https://github.com/sponsors/Manan-Khanna05), or see [zipagent.dev/sponsor.html](https://zipagent.dev/sponsor.html) for every option, including company sponsorship. [SPONSORS.md](SPONSORS.md) has the sponsor policy and the list of sponsors.
 
 ## License
 
 ZipAgent is licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option.
 
-RAR archives are decoded by the UnRAR source code, which is freeware under its own [license](LICENSE-UNRAR): free to use for extracting RAR archives, but not to build a RAR compatible archiver. It is compiled in only with the `rar` cargo feature, which is off by default, so `cargo install zipagent`, the crates on crates.io and distribution builds are open source throughout and need no C++ compiler. The release builds on the [releases page](https://github.com/manan-khanna/zipagent/releases) have it on, and every release download includes `LICENSE-UNRAR`.
+RAR archives are decoded by the UnRAR source code, which is freeware under its own [license](LICENSE-UNRAR): free to use for extracting RAR archives, but not to build a RAR compatible archiver. It is compiled in only with the `rar` cargo feature, which is off by default, so `cargo install zipagent`, the crates on crates.io and distribution builds are open source throughout and need no C++ compiler. The release builds on the [releases page](https://github.com/Manan-Khanna05/zipagent/releases) have it on, and every release download includes `LICENSE-UNRAR`.
 
 ## Contributing
 

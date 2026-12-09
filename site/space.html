@@ -24,7 +24,7 @@
 <meta property="article:modified_time" content="2026-12-03">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"How much space do I need to extract this archive?","description":"Reads the headers of a ZIP, RAR, 7z or tar archive in the browser and shows how much free disk space a normal extraction, a tool that extracts to a temporary folder first, and ZipAgent's in-place extraction need. Nothing is uploaded.","url":"https://zipagent.dev/space.html","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"inLanguage":"en","dateModified":"2026-12-03","author":{"@type":"Person","name":"Manan","url":"https://manan-khanna.dev","sameAs":["https://github.com/manan-khanna","https://x.com/manan-khanna_the1"]}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"ZipAgent","item":"https://zipagent.dev/"},{"@type":"ListItem","position":2,"name":"How much space do I need to extract this?","item":"https://zipagent.dev/space.html"}]}]}
+{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"How much space do I need to extract this archive?","description":"Reads the headers of a ZIP, RAR, 7z or tar archive in the browser and shows how much free disk space a normal extraction, a tool that extracts to a temporary folder first, and ZipAgent's in-place extraction need. Nothing is uploaded.","url":"https://zipagent.dev/space.html","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"inLanguage":"en","dateModified":"2026-12-03","author":{"@type":"Person","name":"Manan","url":"https://Manan-Khanna05.dev","sameAs":["https://github.com/Manan-Khanna05","https://x.com/Manan-Khanna05_the1"]}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"ZipAgent","item":"https://zipagent.dev/"},{"@type":"ListItem","position":2,"name":"How much space do I need to extract this?","item":"https://zipagent.dev/space.html"}]}]}
 </script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css?v=7">
@@ -50,8 +50,8 @@
 <ul>
 <li><a href="verify.html">Verify a download</a></li>
 <li><a href="android.html">Android status</a></li>
-<li><a href="https://github.com/manan-khanna/zipagent">Source code</a></li>
-<li><a href="https://github.com/manan-khanna/zipagent/issues">Report a bug</a></li>
+<li><a href="https://github.com/Manan-Khanna05/zipagent">Source code</a></li>
+<li><a href="https://github.com/Manan-Khanna05/zipagent/issues">Report a bug</a></li>
 </ul>
 <p class="label">Language</p>
 <ul>
@@ -72,7 +72,7 @@
 </header>
 <main>
 <p class="answer">A normal extraction needs free space for everything in the archive, because the archive stays on the drive until the end. A tool that extracts to a temporary folder on the same drive first can need about twice that. ZipAgent extracts in place and gives the archive's space back as it goes, so it needs about the contents minus the archive, plus the largest part it frees at once and 2 GB it keeps free. Pick your archive below to see the three figures for it.</p>
-<p class="note">By <a href="https://manan-khanna.dev">Manan</a>, maker of <a href="https://github.com/manan-khanna/zipagent">ZipAgent</a>. Updated <time class="nw" datetime="2026-12-03">2026-12-03</time>.</p>
+<p class="note">By <a href="https://Manan-Khanna05.dev">Manan</a>, maker of <a href="https://github.com/Manan-Khanna05/zipagent">ZipAgent</a>. Updated <time class="nw" datetime="2026-12-03">2026-12-03</time>.</p>
 
 <section aria-labelledby="calc">
 <h2 id="calc">How much space does my archive need?</h2>
@@ -152,7 +152,7 @@
 <section aria-labelledby="method">
 <h2 id="method">How does the page work out ZipAgent's figure?</h2>
 <p>The same way <code>zipagent check</code> does. It lists the parts ZipAgent frees one at a time (one entry for ZIP, tar and RAR), then replays the extraction from the last part to the first: each part adds its files and, once done, gives back its bytes of the archive. The figure is the highest point that running total reaches, starting from the index ZipAgent saves before it begins. A large file (512 MB or more) that is stored or deflated can also be freed while it is extracted, on drives that can free part of a file (NTFS, APFS, ext4, XFS, btrfs); the page counts that the way ZipAgent does, with the margin ZipAgent uses for the file system you pick.</p>
-<p class="note">Checked 2026-12-03 against <a href="https://github.com/manan-khanna/zipagent/blob/main/crates/core/src/engine.rs">the space planner in ZipAgent 0.1.12</a>. On test archives (ZIP, ZIP64, a self-extracting ZIP, split ZIP in both forms, pax and GNU tar, RAR 5 and RAR 4 volume sets, and a 700 MB stored ZIP on APFS) the page gave the same byte count as <code>zipagent check --json</code>. It is still labelled "about", since a few details (your file system's block size, data descriptors between ZIP entries) can move it slightly.</p>
+<p class="note">Checked 2026-12-03 against <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/crates/core/src/engine.rs">the space planner in ZipAgent 0.1.12</a>. On test archives (ZIP, ZIP64, a self-extracting ZIP, split ZIP in both forms, pax and GNU tar, RAR 5 and RAR 4 volume sets, and a 700 MB stored ZIP on APFS) the page gave the same byte count as <code>zipagent check --json</code>. It is still labelled "about", since a few details (your file system's block size, data descriptors between ZIP entries) can move it slightly.</p>
 </section>
 
 <section aria-labelledby="formats">
@@ -176,7 +176,7 @@
 <section aria-labelledby="private">
 <h2 id="private">Does the page upload my archive?</h2>
 <p>No. The page reads the archive in your browser, with the browser's file API, and only the parts that hold headers: for a ZIP, the last few kilobytes and the central directory; for tar and RAR, a small window around each header. It shows how many bytes it read. It never reads the whole file.</p>
-<p>It also can't send anything. This page's Content-Security-Policy allows one script, <a href="https://github.com/manan-khanna/zipagent/blob/main/site/space.js"><code>space.js</code></a> from this site, and sets <code>connect-src 'none'</code> and <code>form-action 'none'</code>, so the browser refuses any connection the script might open and any form submission. Unlike the rest of the site, this page has no analytics. The other pages on zipagent.dev run no script of their own, only the two visit counters the <a href="https://github.com/manan-khanna/zipagent/blob/main/site/README.md">site's README</a> lists.</p>
+<p>It also can't send anything. This page's Content-Security-Policy allows one script, <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/site/space.js"><code>space.js</code></a> from this site, and sets <code>connect-src 'none'</code> and <code>form-action 'none'</code>, so the browser refuses any connection the script might open and any form submission. Unlike the rest of the site, this page has no analytics. The other pages on zipagent.dev run no script of their own, only the two visit counters the <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/site/README.md">site's README</a> lists.</p>
 </section>
 
 <section aria-labelledby="limits">
@@ -204,8 +204,8 @@
 </main>
 
 <footer>
-<p>ZipAgent is licensed under <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-MIT">MIT</a> OR <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-APACHE">Apache-2.0</a>. The downloads decode RAR with UnRAR, under its own <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-UNRAR">license</a>. <a href="https://github.com/manan-khanna/zipagent">Source on GitHub</a>. <a href="verify.html">Verify your download</a>. <a href="https://github.com/manan-khanna/zipagent/issues">Report a bug</a>.</p>
-<p>Made by <a href="https://manan-khanna.dev">Manan</a> (<a href="https://x.com/manan-khanna_the1">@manan-khanna_the1</a>).</p>
+<p>ZipAgent is licensed under <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/LICENSE-MIT">MIT</a> OR <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/LICENSE-APACHE">Apache-2.0</a>. The downloads decode RAR with UnRAR, under its own <a href="https://github.com/Manan-Khanna05/zipagent/blob/main/LICENSE-UNRAR">license</a>. <a href="https://github.com/Manan-Khanna05/zipagent">Source on GitHub</a>. <a href="verify.html">Verify your download</a>. <a href="https://github.com/Manan-Khanna05/zipagent/issues">Report a bug</a>.</p>
+<p>Made by <a href="https://Manan-Khanna05.dev">Manan</a> (<a href="https://x.com/Manan-Khanna05_the1">@Manan-Khanna05_the1</a>).</p>
 <p>ZipAgent is not affiliated with WinRAR, 7-Zip or their makers.</p>
 </footer>
 </div>

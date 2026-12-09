@@ -4,13 +4,13 @@ PackageIdentifier: MananKhanna.ZipAgent
 PackageVersion: 0.1.14
 PackageLocale: en-US
 Publisher: Manan
-PublisherUrl: https://github.com/manan-khanna
-PublisherSupportUrl: https://github.com/manan-khanna/zipagent/issues
+PublisherUrl: https://github.com/Manan-Khanna05
+PublisherSupportUrl: https://github.com/Manan-Khanna05/zipagent/issues
 Author: Manan
 PackageName: ZipAgent
 PackageUrl: https://zipagent.dev
 License: MIT OR Apache-2.0, with UnRAR (freeware) for RAR support
-LicenseUrl: https://github.com/manan-khanna/zipagent#license
+LicenseUrl: https://github.com/Manan-Khanna05/zipagent#license
 Copyright: Copyright (c) 2026 Manan
 ShortDescription: Extract huge archives in place, without needing room for both the archive and its contents.
 Description: |-
@@ -27,6 +27,6 @@ Tags:
 - tar
 - unzip
 - zip
-ReleaseNotesUrl: https://github.com/manan-khanna/zipagent/releases/tag/v0.1.14
+ReleaseNotesUrl: https://github.com/Manan-Khanna05/zipagent/releases/tag/v0.1.14
 ManifestType: defaultLocale
 ManifestVersion: 1.12.0

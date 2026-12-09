@@ -2,21 +2,21 @@
 
 > ZipAgent is a free, open-source archive extractor for Windows, macOS and Linux that extracts ZIP, 7z, RAR, tar and split archives in place, so it needs free space for the extracted files only, not for the files and the archive together.
 
-Site: https://zipagent.dev. Source: https://github.com/manan-khanna/zipagent (MIT OR Apache-2.0). Current version 0.1.14. A desktop app and a command line tool, `zipagent` (short name `za`).
+Site: https://zipagent.dev. Source: https://github.com/Manan-Khanna05/zipagent (MIT OR Apache-2.0). Current version 0.1.14. A desktop app and a command line tool, `zipagent` (short name `za`).
 
 How it works: it extracts from the end of the archive and cuts each finished part off the archive file (a compressed tar from the front, freeing the compressed bytes already used). When the run finishes, only the extracted files are left. It checks that the extraction fits before it changes anything, and an interrupted run resumes when it is started again.
 
 ## Install
 
 - Desktop app downloads: https://zipagent.dev/#download (Windows setup, MSI or portable zip, macOS Apple Silicon and Intel, Linux AppImage, .deb and .rpm)
-- Linux and macOS: `curl -fsSL https://raw.githubusercontent.com/manan-khanna/zipagent/main/install.sh | sh` (current user, no root; checks SHA-256)
-- Windows (PowerShell): `irm https://raw.githubusercontent.com/manan-khanna/zipagent/main/install.ps1 | iex`
-- Homebrew: `brew install manan-khanna/tap/zipagent` (CLI), `brew install --cask manan-khanna/tap/zipagent` (macOS app and CLI)
-- Scoop: `scoop bucket add manan-khanna https://github.com/manan-khanna/scoop-bucket`, then `scoop install manan-khanna/zipagent` (CLI)
+- Linux and macOS: `curl -fsSL https://raw.githubusercontent.com/Manan-Khanna05/zipagent/main/install.sh | sh` (current user, no root; checks SHA-256)
+- Windows (PowerShell): `irm https://raw.githubusercontent.com/Manan-Khanna05/zipagent/main/install.ps1 | iex`
+- Homebrew: `brew install Manan-Khanna05/tap/zipagent` (CLI), `brew install --cask Manan-Khanna05/tap/zipagent` (macOS app and CLI)
+- Scoop: `scoop bucket add Manan-Khanna05 https://github.com/Manan-Khanna05/scoop-bucket`, then `scoop install Manan-Khanna05/zipagent` (CLI)
 - Chocolatey: `choco install zipagent` (the app and the CLI, through the same setup as the download)
 - Cargo: `cargo binstall zipagent` downloads the release build (with RAR); `cargo install zipagent` builds from source (without RAR; `--features rar` adds it and needs a C++ compiler). Every other install method includes RAR
 - pip: `pipx install zipagent` or `uv tool install zipagent` installs the CLI from PyPI, with RAR, on Linux (x64 and Arm), macOS and Windows (x64)
-- Nix: `nix run github:manan-khanna/zipagent` or `nix profile install github:manan-khanna/zipagent` (CLI, without RAR); `#zipagent-rar` adds RAR. `github:manan-khanna/zipagent/v0.1.14` pins the release
+- Nix: `nix run github:Manan-Khanna05/zipagent` or `nix profile install github:Manan-Khanna05/zipagent` (CLI, without RAR); `#zipagent-rar` adds RAR. `github:Manan-Khanna05/zipagent/v0.1.14` pins the release
 - winget (`MananKhanna.ZipAgent`) is in review and the AUR packages are not published yet; until the README lists them as live, packages under those names do not come from this project
 
 ## Formats
@@ -39,7 +39,7 @@ How it works: it extracts from the end of the archive and cuts each finished par
 - `zipagent list`, `zipagent test`: list or verify without changing anything
 - `zipagent pack <folder> -o out.zip --keep-source` (from 0.1.14): pack a folder into a new ZIP (stored or deflate, ZIP64 where needed) that ZipAgent extracts in place later; `--check` shows the plan and writes nothing. The folder is kept unchanged; removing sources as they are packed is planned
 - `zipagent list --json`, `zipagent check --json`: one JSON document for scripts (`{"version": 1, "archives": [...]}`), with each archive's entries or disk-space plan; see the README for the fields
-- Agent skill: https://github.com/manan-khanna/zipagent/blob/main/skills/zipagent/SKILL.md tells an AI agent when to use ZipAgent, to run `check --json` first, and to ask the user before extracting in place (which removes the archive). Claude Code: `/plugin install zipagent --marketplace manan-khanna/zipagent`
+- Agent skill: https://github.com/Manan-Khanna05/zipagent/blob/main/skills/zipagent/SKILL.md tells an AI agent when to use ZipAgent, to run `check --json` first, and to ask the user before extracting in place (which removes the archive). Claude Code: `/plugin install zipagent --marketplace Manan-Khanna05/zipagent`
 - Desktop app: in English, Spanish, Hindi, Russian, Simplified Chinese, Swedish and Turkish, following the system language; Settings, Language picks another. Every option is in the Settings window (File menu or the gear, Ctrl+, or Command+, on a Mac): General (language, appearance, after extracting, close the progress window), Extraction (remove the archive, verify first, reserved space, default destination, when a file already exists), Integration (the right-click menu), Advanced (settings file, reset)
 - Exit codes: 0 done, 1 error, 2 usage, 3 not enough space, 4 damaged archive, 5 password needed or wrong, 130 stopped (run again to resume)
 
@@ -54,12 +54,12 @@ How it works: it extracts from the end of the archive and cuts each finished par
 ## Common questions
 
 - Is it safe? A file is written and flushed to disk before the part of the archive holding it is cut off, so a crash leaves each file either extracted or still in the archive. Every file's CRC-32 is checked; a damaged file stops the run.
-- Does it need internet? No. No networking code or library, no telemetry, no accounts, and it never checks for updates itself; Help, Check for updates in the app opens the latest release in the browser. CI fails if an HTTP, TLS or socket library enters the dependencies. To extract from a URL, ZipAgent Link (https://github.com/manan-khanna/zipagent-link, `cargo install zipagent-link`) is a separate tool: it checks the fit before downloading, resumes, and extracts in place with zipagent-core.
+- Does it need internet? No. No networking code or library, no telemetry, no accounts, and it never checks for updates itself; Help, Check for updates in the app opens the latest release in the browser. CI fails if an HTTP, TLS or socket library enters the dependencies. To extract from a URL, ZipAgent Link (https://github.com/Manan-Khanna05/zipagent-link, `cargo install zipagent-link`) is a separate tool: it checks the fit before downloading, resumes, and extracts in place with zipagent-core.
 - How much space does it need? About the size of the extracted files plus the largest part it can free at once (one file for ZIP, tar and RAR; one solid block for 7z), and 2 GB kept free by default (`--keep-free`). A 180 GB archive that unpacks to 200 GB needs a little over 200 GB, not 380 GB.
 - What if it crashes? Progress is saved in small files next to the archive; run the same command, or open the archive in the app, again to continue.
 - Does it work on FAT32 or exFAT? Yes, for ZIP, 7z, tar and RAR. A compressed tar there needs room for the archive and the files at once.
-- Why does antivirus flag it? The Windows release files are not code-signed yet (SignPath Foundation application in progress). From 0.1.12 the macOS app, dmg and CLI are signed with a Developer ID and notarized by Apple. Each has a `.sha256` checksum and, from 0.1.3 on, signed build provenance (`gh attestation verify <file> --repo manan-khanna/zipagent`). See [Verify your download](https://zipagent.dev/verify.html).
-- Is zipagent.com related? No. ZipAgent is only distributed from github.com/manan-khanna/zipagent, zipagent.dev and the package managers above.
+- Why does antivirus flag it? The Windows release files are not code-signed yet (SignPath Foundation application in progress). From 0.1.12 the macOS app, dmg and CLI are signed with a Developer ID and notarized by Apple. Each has a `.sha256` checksum and, from 0.1.3 on, signed build provenance (`gh attestation verify <file> --repo Manan-Khanna05/zipagent`). See [Verify your download](https://zipagent.dev/verify.html).
+- Is zipagent.com related? No. ZipAgent is only distributed from github.com/Manan-Khanna05/zipagent, zipagent.dev and the package managers above.
 
 ## Guides
 
@@ -81,8 +81,8 @@ How it works: it extracts from the end of the archive and cuts each finished par
 - [Home page](https://zipagent.dev/)
 - [Verify your download](https://zipagent.dev/verify.html)
 - [Sponsor ZipAgent](https://zipagent.dev/sponsor.html): options for individuals and companies, funding goals, the sponsor policy and live project numbers
-- [README](https://github.com/manan-khanna/zipagent/blob/main/README.md)
-- [How it works](https://github.com/manan-khanna/zipagent/blob/main/docs/how-it-works.md)
-- [Formats](https://github.com/manan-khanna/zipagent/blob/main/docs/formats.md)
-- [Releases](https://github.com/manan-khanna/zipagent/releases)
+- [README](https://github.com/Manan-Khanna05/zipagent/blob/main/README.md)
+- [How it works](https://github.com/Manan-Khanna05/zipagent/blob/main/docs/how-it-works.md)
+- [Formats](https://github.com/Manan-Khanna05/zipagent/blob/main/docs/formats.md)
+- [Releases](https://github.com/Manan-Khanna05/zipagent/releases)
 - [crates.io](https://crates.io/crates/zipagent)

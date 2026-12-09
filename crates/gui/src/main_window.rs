@@ -30,7 +30,7 @@ use crate::{
     TaskView, Theme, locale, platform, shell,
 };
 
-const REPO: &str = "https://github.com/manan-khanna/zipagent";
+const REPO: &str = "https://github.com/Manan-Khanna05/zipagent";
 /// What the Open dialog offers. `.r00` is the second volume of an old-style
 /// RAR set and `.z01` the first part of a split ZIP; any volume opens the
 /// whole set.

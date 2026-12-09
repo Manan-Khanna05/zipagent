@@ -37,9 +37,9 @@
   <launchable type="desktop-id">io.github.manankhanna.zipagent.desktop</launchable>
 
   <url type="homepage">https://zipagent.dev</url>
-  <url type="bugtracker">https://github.com/manan-khanna/zipagent/issues</url>
-  <url type="vcs-browser">https://github.com/manan-khanna/zipagent</url>
-  <url type="contribute">https://github.com/manan-khanna/zipagent/blob/main/CONTRIBUTING.md</url>
+  <url type="bugtracker">https://github.com/Manan-Khanna05/zipagent/issues</url>
+  <url type="vcs-browser">https://github.com/Manan-Khanna05/zipagent</url>
+  <url type="contribute">https://github.com/Manan-Khanna05/zipagent/blob/main/CONTRIBUTING.md</url>
 
   <categories>
     <category>Utility</category>

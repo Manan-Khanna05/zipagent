@@ -14,8 +14,8 @@ ZipAgent extracts in place: it frees the archive's space as the files come out, 
 Check first: `zipagent --version`. If it's missing, install it in one of these ways:
 
 - `uvx zipagent ...` runs it without installing, or `pipx install zipagent` (Linux, macOS, Windows)
-- `brew install manan-khanna/tap/zipagent` (macOS, Linux)
-- `cargo binstall zipagent`, or a download from https://github.com/manan-khanna/zipagent/releases
+- `brew install Manan-Khanna05/tap/zipagent` (macOS, Linux)
+- `cargo binstall zipagent`, or a download from https://github.com/Manan-Khanna05/zipagent/releases
 
 ## 2. Always check first
 
@@ -94,4 +94,4 @@ Do not use it inside a folder a cloud service syncs (Dropbox, Google Drive, OneD
 
 - Formats: ZIP (and split `.z01`), 7z, RAR (optional build feature, included in the release downloads), tar, tar.gz, tar.bz2, tar.xz, tar.zst, and split sets like `.7z.001`. Pass any part of a split set.
 - `zipagent list ARCHIVE --json` lists the entries; `zipagent test ARCHIVE` verifies every file without writing.
-- ZipAgent makes no network connections. To extract straight from a URL, ZipAgent Link (`cargo install zipagent-link`) checks the fit before downloading: https://github.com/manan-khanna/zipagent-link
+- ZipAgent makes no network connections. To extract straight from a URL, ZipAgent Link (`cargo install zipagent-link`) checks the fit before downloading: https://github.com/Manan-Khanna05/zipagent-link

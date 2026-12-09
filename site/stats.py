@@ -20,7 +20,7 @@ import re
 import sys
 import urllib.request
 
-REPO = "manan-khanna/zipagent"
+REPO = "Manan-Khanna05/zipagent"
 API = "https://api.github.com"
 # Files that are not downloads of ZipAgent itself.
 NOT_DOWNLOADS = (".sha256", ".intoto.jsonl", ".sig", ".asc", ".minisig")

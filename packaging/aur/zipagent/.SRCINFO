@@ -21,7 +21,7 @@ pkgbase = zipagent
 	optdepends = libglvnd: OpenGL drawing in the desktop app
 	conflicts = zipagent-bin
 	options = !lto
-	source = zipagent-0.1.14.tar.gz::https://github.com/manan-khanna/zipagent/archive/refs/tags/v0.1.14.tar.gz
+	source = zipagent-0.1.14.tar.gz::https://github.com/Manan-Khanna05/zipagent/archive/refs/tags/v0.1.14.tar.gz
 	sha256sums = 0ae917bbd33d470431ca53449d615c430cad538365f2fad3f1189c3fbec8fe14
 
 pkgname = zipagent

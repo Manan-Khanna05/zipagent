@@ -31,9 +31,9 @@ description: |
   `sudo snap connect zipagent:removable-media`.
 license: MIT OR Apache-2.0
 website: https://zipagent.dev
-source-code: https://github.com/manan-khanna/zipagent
-issues: https://github.com/manan-khanna/zipagent/issues
-donation: https://buymeacoffee.com/manan-khanna
+source-code: https://github.com/Manan-Khanna05/zipagent
+issues: https://github.com/Manan-Khanna05/zipagent/issues
+donation: https://buymeacoffee.com/Manan-Khanna05
 grade: stable
 # Strict, with write access through `home` and `removable-media`. ZipAgent
 # truncates and deletes the archive it extracts, writes its progress files
@@ -82,7 +82,7 @@ apps:
 parts:
   zipagent:
     plugin: rust
-    source: https://github.com/manan-khanna/zipagent.git
+    source: https://github.com/Manan-Khanna05/zipagent.git
     source-tag: v0.1.14
     source-depth: 1
     # rust-toolchain.toml in the source pins the compiler the release
