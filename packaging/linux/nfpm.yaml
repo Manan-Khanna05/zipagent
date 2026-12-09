@@ -1,0 +1,197 @@
+# zipagent_amd64.deb, zipagent_arm64.deb and zipagent-x86_64.rpm, built by
+# nfpm from a staging folder the release workflow fills (see
+# packaging/README.md):
+#
+#   dist/pkg/zipagent          the static CLI from the release tarball
+#   dist/pkg/zipagent-gui      the desktop app
+#   dist/pkg/zipagent.1.gz     `zipagent man | gzip -9n`
+#   dist/pkg/completions/      bash, zsh and fish completions for zipagent and hz
+#
+# Then, from the repository root:
+#
+#   ZIPAGENT_VERSION=0.1.0 ZIPAGENT_ARCH=amd64 nfpm package -f packaging/linux/nfpm.yaml -p deb -t dist/zipagent_amd64.deb
+#   ZIPAGENT_VERSION=0.1.0 ZIPAGENT_ARCH=arm64 nfpm package -f packaging/linux/nfpm.yaml -p deb -t dist/zipagent_arm64.deb
+#   ZIPAGENT_VERSION=0.1.0 ZIPAGENT_ARCH=amd64 nfpm package -f packaging/linux/nfpm.yaml -p rpm -t dist/zipagent-x86_64.rpm
+name: zipagent
+version: ${ZIPAGENT_VERSION}
+# Go's name for it (amd64 or arm64); nfpm writes amd64/arm64 into the .deb
+# and x86_64 into the .rpm.
+arch: ${ZIPAGENT_ARCH}
+platform: linux
+section: utils
+priority: optional
+maintainer: Manan <krbavadiya11@gmail.com>
+# The first line is the one-line summary, which Debian wants without a period.
+description: |-
+  Extract huge archives in place
+  ZipAgent extracts an archive from the end and cuts each finished part off
+  the archive file as it goes, so it needs free space only for the files
+  inside, not for the files and the archive. It checks that the extraction
+  fits before changing anything and resumes after a crash. Reads ZIP, 7z,
+  tar, tar.gz, tar.bz2, tar.xz, tar.zst, RAR and split archives. Includes
+  the zipagent command (also as hz) and the ZipAgent desktop app.
+vendor: ZipAgent
+homepage: https://zipagent.dev
+license: MIT OR Apache-2.0
+
+contents:
+  - src: dist/pkg/zipagent
+    dst: /usr/bin/zipagent
+    file_info:
+      mode: 0755
+  # The short name. A link rather than a copy, so the two never differ.
+  - src: zipagent
+    dst: /usr/bin/hz
+    type: symlink
+  - src: dist/pkg/zipagent-gui
+    dst: /usr/bin/zipagent-gui
+    file_info:
+      mode: 0755
+
+  - src: dist/pkg/zipagent.1.gz
+    dst: /usr/share/man/man1/zipagent.1.gz
+    file_info:
+      mode: 0644
+  - src: zipagent.1.gz
+    dst: /usr/share/man/man1/hz.1.gz
+    type: symlink
+
+  - src: dist/pkg/completions/zipagent.bash
+    dst: /usr/share/bash-completion/completions/zipagent
+    file_info:
+      mode: 0644
+  - src: dist/pkg/completions/hz.bash
+    dst: /usr/share/bash-completion/completions/hz
+    file_info:
+      mode: 0644
+  - src: dist/pkg/completions/zipagent.fish
+    dst: /usr/share/fish/vendor_completions.d/zipagent.fish
+    file_info:
+      mode: 0644
+  - src: dist/pkg/completions/hz.fish
+    dst: /usr/share/fish/vendor_completions.d/hz.fish
+    file_info:
+      mode: 0644
+  # zsh looks in a different folder on each family.
+  - src: dist/pkg/completions/_zipagent
+    dst: /usr/share/zsh/vendor-completions/_zipagent
+    packager: deb
+    file_info:
+      mode: 0644
+  - src: dist/pkg/completions/_hz
+    dst: /usr/share/zsh/vendor-completions/_hz
+    packager: deb
+    file_info:
+      mode: 0644
+  - src: dist/pkg/completions/_zipagent
+    dst: /usr/share/zsh/site-functions/_zipagent
+    packager: rpm
+    file_info:
+      mode: 0644
+  - src: dist/pkg/completions/_hz
+    dst: /usr/share/zsh/site-functions/_hz
+    packager: rpm
+    file_info:
+      mode: 0644
+
+  - src: packaging/linux/io.github.manankhanna.zipagent.desktop
+    dst: /usr/share/applications/io.github.manankhanna.zipagent.desktop
+  - src: packaging/linux/io.github.manankhanna.zipagent.metainfo.xml
+    dst: /usr/share/metainfo/io.github.manankhanna.zipagent.metainfo.xml
+  # One by one, so the package owns its icons and not the hicolor folders,
+  # which belong to the icon theme.
+  - src: packaging/linux/icons/hicolor/16x16/apps/io.github.manankhanna.zipagent.png
+    dst: /usr/share/icons/hicolor/16x16/apps/io.github.manankhanna.zipagent.png
+  - src: packaging/linux/icons/hicolor/24x24/apps/io.github.manankhanna.zipagent.png
+    dst: /usr/share/icons/hicolor/24x24/apps/io.github.manankhanna.zipagent.png
+  - src: packaging/linux/icons/hicolor/32x32/apps/io.github.manankhanna.zipagent.png
+    dst: /usr/share/icons/hicolor/32x32/apps/io.github.manankhanna.zipagent.png
+  - src: packaging/linux/icons/hicolor/48x48/apps/io.github.manankhanna.zipagent.png
+    dst: /usr/share/icons/hicolor/48x48/apps/io.github.manankhanna.zipagent.png
+  - src: packaging/linux/icons/hicolor/64x64/apps/io.github.manankhanna.zipagent.png
+    dst: /usr/share/icons/hicolor/64x64/apps/io.github.manankhanna.zipagent.png
+  - src: packaging/linux/icons/hicolor/128x128/apps/io.github.manankhanna.zipagent.png
+    dst: /usr/share/icons/hicolor/128x128/apps/io.github.manankhanna.zipagent.png
+  - src: packaging/linux/icons/hicolor/256x256/apps/io.github.manankhanna.zipagent.png
+    dst: /usr/share/icons/hicolor/256x256/apps/io.github.manankhanna.zipagent.png
+  - src: packaging/linux/icons/hicolor/512x512/apps/io.github.manankhanna.zipagent.png
+    dst: /usr/share/icons/hicolor/512x512/apps/io.github.manankhanna.zipagent.png
+  - src: packaging/linux/icons/hicolor/scalable/apps/io.github.manankhanna.zipagent.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/io.github.manankhanna.zipagent.svg
+
+  - src: LICENSE-MIT
+    dst: /usr/share/licenses/zipagent/LICENSE-MIT
+    packager: rpm
+  - src: LICENSE-APACHE
+    dst: /usr/share/licenses/zipagent/LICENSE-APACHE
+    packager: rpm
+  # The UnRAR source compiled into both programs is under its own license,
+  # which has to travel with them.
+  - src: LICENSE-UNRAR
+    dst: /usr/share/licenses/zipagent/LICENSE-UNRAR
+    packager: rpm
+  - src: packaging/linux/copyright
+    dst: /usr/share/doc/zipagent/copyright
+    packager: deb
+  - src: LICENSE-UNRAR
+    dst: /usr/share/doc/zipagent/LICENSE-UNRAR
+    packager: deb
+
+# No install scripts: dpkg and rpm run the icon cache, desktop database and
+# man-db updates themselves through file triggers. The right-click menu is
+# per user, so it's switched on from the app (`zipagent-gui
+# --register-shell`), never by a package running as root.
+
+# The CLI is static and needs nothing. The desktop app links the C library
+# and fontconfig; its window speaks Wayland or X11 and draws with OpenGL or
+# on the CPU, all loaded at runtime, so those are recommended rather than
+# required. If the app ever links another library, the container test in the
+# release workflow fails with "error while loading shared libraries" (check
+# with `readelf -d zipagent-gui | grep NEEDED`), and it moves up here.
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.35)
+      - libgcc-s1
+      # UnRAR, the RAR decoder, is C++.
+      - libstdc++6
+      - libfontconfig1
+    recommends:
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - libwayland-client0
+      - libwayland-egl1
+      - libegl1
+      - libgl1
+      - libx11-xcb1
+      - libxcursor1
+      - libxi6
+      - libxrandr2
+  # By library rather than package name, the way rpmbuild writes them, so
+  # the same .rpm resolves on Fedora and openSUSE, whose names differ.
+  rpm:
+    depends:
+      - libc.so.6(GLIBC_2.35)(64bit)
+      - libgcc_s.so.1()(64bit)
+      - libstdc++.so.6()(64bit)
+      - libfontconfig.so.1()(64bit)
+    recommends:
+      - libxkbcommon.so.0()(64bit)
+      - libxkbcommon-x11.so.0()(64bit)
+      - libwayland-client.so.0()(64bit)
+      - libwayland-egl.so.1()(64bit)
+      - libEGL.so.1()(64bit)
+      - libGL.so.1()(64bit)
+      - libX11-xcb.so.1()(64bit)
+      - libXcursor.so.1()(64bit)
+      - libXi.so.6()(64bit)
+      - libXrandr.so.2()(64bit)
+
+rpm:
+  summary: Extract huge archives in place
+  group: Applications/Archiving
+  compression: zstd
+
+# xz rather than zstd for the .deb: older dpkg can't read zstd.
+deb:
+  compression: xz

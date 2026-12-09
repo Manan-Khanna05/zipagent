@@ -1,0 +1,196 @@
+# Chocolatey
+
+The `zipagent` package for the [Chocolatey Community Repository](https://community.chocolatey.org).
+It downloads `ZipAgent-x64-setup.exe` from the GitHub release, checks it
+against the SHA-256 in `tools/chocolateyinstall.ps1`, and runs it silently.
+
+| File | What it is |
+|---|---|
+| `zipagent.nuspec` | Package metadata |
+| `tools/chocolateyinstall.ps1` | Downloads, checks and runs the setup |
+| `tools/chocolateyuninstall.ps1` | Runs the setup's own uninstaller |
+
+Nothing is embedded in the package, so it needs no `LICENSE.txt` or
+`VERIFICATION.txt` (rules CPMR0005 and CPMR0006 apply only to packages that
+include binaries).
+
+## Why the setup and not the MSI
+
+Both install the same files to the same folder, for the current user only.
+Chocolatey's [package validator rules](https://docs.chocolatey.org/en-us/community-repository/moderation/package-validator/rules)
+have no rule that prefers one installer type or covers per-user installs;
+the only install location rule, CPMR0008, is about portable packages
+writing to Program Files. So the choice rests on how each behaves under
+Chocolatey:
+
+- **Uninstalling.** The setup writes a normal uninstall entry under
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall`, which
+  Chocolatey's `Get-UninstallRegistryKey` and its automatic uninstaller
+  find. A per-user MSI has no such key: Windows Installer keeps its Settings
+  > Apps entry itself (see "Windows: MSI" in `packaging/README.md`), so the
+  package would have to find the product through Windows Installer by the
+  MSI's UpgradeCode.
+- **Silent switches.** The setup's are Inno Setup's standard ones, the same
+  winget uses for this installer.
+- **Consistency.** winget lists the setup too, so both package managers
+  install the same file.
+
+The uninstall script is there so uninstalling doesn't depend on the
+`autoUninstaller` feature being enabled.
+
+### Per-user install under Chocolatey
+
+Chocolatey normally runs elevated. The setup has `PrivilegesRequired=lowest`,
+so even when started elevated it installs into the profile of the account
+that runs it. From an elevated prompt of the user's own account, that is the
+user, which is the normal case. Run as another account (SYSTEM, a
+deployment tool, a separate administrator), ZipAgent lands in that
+account's `%LOCALAPPDATA%` and PATH, where the user can't see it. The
+package description says so. A machine-wide install would need the setup to
+allow it (`PrivilegesRequiredOverridesAllowed` in `zipagent.iss`), which is
+a change to the setup rather than to this package.
+
+## Test locally
+
+On Windows, from this folder, in an elevated PowerShell:
+
+```powershell
+choco pack
+choco install zipagent --source "'.;https://community.chocolatey.org/api/v2/'" -y
+zipagent --version         # in a new terminal, or after refreshenv
+choco uninstall zipagent -y
+```
+
+Check after uninstalling that `%LOCALAPPDATA%\Programs\ZipAgent` is gone and
+that ZipAgent is no longer in Settings > Apps or on the user PATH.
+
+For a clean machine, the [Chocolatey Testing Environment](https://github.com/chocolatey-community/chocolatey-test-environment)
+is a Vagrant setup similar to the package verifier. Its box moves off
+HashiCorp's registry at the end of 2026; its README says how to build it
+instead. Windows Sandbox also gives a clean machine for a quick check.
+
+## Publish
+
+1. Create an account at <https://community.chocolatey.org/account/Register>.
+   If the user name is not `manan-khanna`, change `<owners>` in the nuspec to it.
+2. Copy the API key from the account page, then:
+
+   ```powershell
+   choco apikey --key <api key> --source https://push.chocolatey.org/
+   choco pack
+   choco push zipagent.0.1.12.nupkg --source https://push.chocolatey.org/
+   ```
+
+3. Follow the package's page on community.chocolatey.org through moderation,
+   below.
+
+### Without Windows
+
+The website no longer takes uploads, but `choco push` is one HTTP request,
+so a package can be built and pushed from macOS or Linux. `pack.py` builds
+the same `.nupkg` as `choco pack`, and `curl` sends it with the API key read
+from the clipboard (macOS), so the key never lands in the shell history:
+
+```sh
+python3 packaging/chocolatey/pack.py
+curl -sS -w "\nHTTP %{http_code}\n" -X PUT -H "X-NuGet-ApiKey: $(pbpaste)" \
+  -F "package=@zipagent.0.1.12.nupkg" https://push.chocolatey.org/api/v2/package/
+pbcopy < /dev/null
+```
+
+`HTTP 201` means it was accepted. 0.1.10 was the first version published
+this way, on 2026-11-13.
+
+## Moderation
+
+Every version of a package that is not trusted is reviewed by a person
+before it is listed ([Moderation](https://docs.chocolatey.org/en-us/community-repository/moderation/)).
+Before that, three automated checks run, starting about 30 minutes after the
+push:
+
+- **Validator**: the nuspec and scripts against the rules linked above.
+  Requirements must be fixed; guidelines and suggestions are advice, and a
+  moderator can't hold a package on those alone.
+- **Verifier**: installs and uninstalls the package in a clean Windows VM.
+- **Scanner**: sends every file in the package, and every file it downloads
+  while installing, to VirusTotal.
+
+When a check or the moderator asks for a change, fix it and push the exact
+same version again. A package left waiting for the maintainer gets a
+reminder after 20 days and is rejected 15 days after that.
+
+### VirusTotal and unsigned downloads
+
+The scanner sorts each version by its VirusTotal detections
+([Chocolatey blog, April 2021](https://blog.chocolatey.org/2021/04/package-moderation-added-to-moderation-process)):
+
+| Detections | Result |
+|---|---|
+| 0 | Not flagged |
+| 1 to 5 | Flagged, note. Approved automatically only for trusted packages |
+| 6 to 10 | Flagged, warning. A moderator has to review it |
+| More than 10 | Flagged, error. Sent back to the maintainer to investigate |
+
+Until the Windows builds are signed (see "Windows: signing" in
+`packaging/README.md`), the setup and the programs it installs are
+unsigned. Moderators ask for the package description to say why the scanner
+flags it, so "Antivirus warnings" in the nuspec's `<description>` does. It
+names no version and no detection count, so it stays true from one release
+to the next; take it out when the builds are signed. If the scan flags a
+version:
+
+1. Read the VirusTotal report: which engines flagged which file, and under
+   what name. Treat it as a real finding until the file is shown to be the
+   one the release workflow built (the next step).
+2. Reply on the package page with what the file is and how to check it:
+   the build provenance (`gh attestation verify ZipAgent-x64-setup.exe --repo manan-khanna/zipagent`),
+   the published `.sha256`, the VirusTotal links on
+   <https://zipagent.dev/verify.html>, and that the release workflow builds
+   it from the tagged source.
+3. Report the false positive to each vendor that flagged it, through that
+   vendor's own submission form, and say on the package page when it is
+   done.
+
+Once the release workflow signs the Windows builds, this package needs no
+change for it beyond the new checksum of the signed setup and the
+description above.
+
+### Pushing an earlier version again
+
+The nuspec here is at the newest release. A fix a moderator asks for on an
+earlier version goes into the nuspec on `main` first, then that version is
+packed from a throwaway worktree, so the earlier version number and checksum
+never reach `main`:
+
+```sh
+git worktree add ../zipagent-repack origin/main
+(
+  cd ../zipagent-repack
+  python3 packaging/update-manifests.py v0.1.13
+  cd packaging/chocolatey
+  choco pack                 # or, without Windows: python3 pack.py
+  choco push zipagent.0.1.13.nupkg --source https://push.chocolatey.org/
+)
+git worktree remove --force ../zipagent-repack
+```
+
+`update-manifests.py` works towards an earlier release as well as a later
+one. Check before pushing that `checksum64` in
+`tools/chocolateyinstall.ps1` is the value in that release's
+`ZipAgent-x64-setup.exe.sha256`.
+
+## New version
+
+`update-manifests.py` rewrites the version, the download URL, the icon and
+release notes URLs and the checksum here, along with the other manifests:
+
+```sh
+python3 packaging/update-manifests.py v0.1.9
+git diff packaging/chocolatey
+```
+
+By hand: set `<version>`, the `@v` in `<iconUrl>` and the tag in
+`<releaseNotes>` in the nuspec, and `url64bit` and `checksum64` in
+`tools/chocolateyinstall.ps1` (the value in `ZipAgent-x64-setup.exe.sha256`
+of the release). Then pack, test and push as above. Each version goes
+through moderation again.

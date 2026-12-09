@@ -1,0 +1,86 @@
+import { AboutSlint, Button, Palette } from "std-widgets.slint";
+import { Theme, Line } from "theme.slint";
+
+export component AboutWindow inherits Window {
+    in property <string> version;
+    callback open-link();
+    callback dismiss();
+
+    title: @tr("About ZipAgent");
+    preferred-width: 420px;
+    min-width: 380px;
+    background: Palette.background;
+    default-font-family: Theme.font-family;
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 10px;
+        alignment: start;
+
+        HorizontalLayout {
+            spacing: 14px;
+            alignment: start;
+            Image {
+                // Drawn on a 16 px grid, so 48 keeps every edge sharp.
+                source: @image-url("../../../assets/icon/png/zipagent-48.png");
+                width: 48px;
+                height: 48px;
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                Text {
+                    text: "ZipAgent";
+                    font-size: 20px;
+                    font-weight: 600;
+                }
+                Text {
+                    text: @tr("Version {}", root.version);
+                    color: Theme.muted;
+                }
+            }
+        }
+        // A little short of the padding: some Devanagari runs draw wider
+        // than they are measured, and the last letters ran past the edge.
+        HorizontalLayout {
+            padding-right: 8px;
+            Text {
+                text: @tr("Extracts large archives in place. The archive is removed progressively during extraction, so only the space for the extracted files is required.");
+                wrap: word-wrap;
+                height: self.preferred-height;
+            }
+        }
+        Text {
+            text: @tr("Licensed under MIT or Apache-2.0");
+            color: Theme.muted;
+            wrap: word-wrap;
+        }
+        link := Text {
+            text: "github.com/manan-khanna/zipagent";
+            color: Palette.accent-background;
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.open-link();
+                }
+            }
+        }
+        Rectangle {
+            height: 6px;
+        }
+        Line { }
+        // The licence asks for it; it shouldn't outweigh the app's own name.
+        AboutSlint {
+            max-height: 110px;
+        }
+        HorizontalLayout {
+            alignment: end;
+            Button {
+                text: @tr("Close");
+                clicked => {
+                    root.dismiss();
+                }
+            }
+        }
+    }
+}

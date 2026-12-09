@@ -1,0 +1,674 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: hi\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Name"
+msgstr "नाम"
+
+msgid "Size"
+msgstr "आकार"
+
+msgid "File"
+msgstr "फ़ाइल"
+
+msgid "Open…"
+msgstr "खोलें…"
+
+msgid "Quit"
+msgstr "बाहर निकलें"
+
+msgid "Settings"
+msgstr "सेटिंग्स"
+
+msgid "Verify archive before extracting"
+msgstr "एक्सट्रैक्ट करने से पहले आर्काइव की जाँच करें"
+
+msgid "Remove the archive during extraction"
+msgstr "एक्सट्रैक्शन के दौरान आर्काइव हटाएँ"
+
+msgid "Close the progress window when extraction completes"
+msgstr "एक्सट्रैक्शन पूरा होने पर प्रगति विंडो बंद करें"
+
+msgid "Language"
+msgstr "भाषा"
+
+msgid "Use the system language"
+msgstr "सिस्टम की भाषा का उपयोग करें"
+
+msgid "Help"
+msgstr "मदद"
+
+msgid "Check for updates"
+msgstr "अपडेट देखें"
+
+msgid "About ZipAgent"
+msgstr "ZipAgent के बारे में"
+
+msgid "Version {}"
+msgstr "संस्करण {}"
+
+msgid "Extracts large archives in place. The archive is removed progressively during extraction, so only the space for the extracted files is required."
+msgstr "बड़े आर्काइव को उसी जगह एक्सट्रैक्ट करता है। एक्सट्रैक्शन के दौरान आर्काइव धीरे-धीरे हटता है, इसलिए केवल एक्सट्रैक्ट की गई फ़ाइलों के लिए जगह चाहिए।"
+
+msgid "Licensed under MIT or Apache-2.0"
+msgstr "MIT या Apache-2.0 लाइसेंस के तहत उपलब्ध"
+
+msgid "Drop the archive to open it"
+msgstr "आर्काइव खोलने के लिए यहाँ छोड़ें"
+
+msgid "Drop an archive here"
+msgstr "आर्काइव यहाँ छोड़ें"
+
+msgid "ZipAgent deletes the archive as it extracts, so you only need space for the files."
+msgstr "ZipAgent एक्सट्रैक्ट करते समय आर्काइव हटाता जाता है, इसलिए केवल फ़ाइलों के लिए जगह चाहिए।"
+
+msgid "Open archive…"
+msgstr "आर्काइव खोलें…"
+
+msgid "Open another archive…"
+msgstr "दूसरा आर्काइव खोलें…"
+
+msgid "All entries have been extracted."
+msgstr "सभी प्रविष्टियाँ एक्सट्रैक्ट हो चुकी हैं।"
+
+msgid "This archive is empty."
+msgstr "यह आर्काइव खाली है।"
+
+msgid "Extract to"
+msgstr "एक्सट्रैक्ट करने का स्थान"
+
+msgid "Browse…"
+msgstr "ब्राउज़ करें…"
+
+msgid "Reserved space"
+msgstr "आरक्षित जगह"
+
+msgid "GB. Enter a number, such as 2 or 0.5."
+msgstr "GB. कोई संख्या दर्ज करें, जैसे 2 या 0.5।"
+
+msgid "The archive is deleted as files are extracted. An interrupted extraction can be resumed, and the archive can often be restored."
+msgstr "फ़ाइलें एक्सट्रैक्ट होने के साथ आर्काइव हटता जाता है। रुका हुआ एक्सट्रैक्शन फिर से शुरू किया जा सकता है, और अक्सर आर्काइव को पुनर्स्थापित भी किया जा सकता है।"
+
+msgid "The archive is kept unchanged, so space is required for all extracted files. An interrupted extraction can be resumed."
+msgstr "आर्काइव अपरिवर्तित रखा जाता है, इसलिए सभी एक्सट्रैक्ट की गई फ़ाइलों के लिए जगह चाहिए। रुका हुआ एक्सट्रैक्शन फिर से शुरू किया जा सकता है।"
+
+msgid "Test"
+msgstr "जाँचें"
+
+msgid "Restore archive"
+msgstr "आर्काइव पुनर्स्थापित करें"
+
+msgid "Extract"
+msgstr "एक्सट्रैक्ट करें"
+
+msgid "Resume extraction"
+msgstr "एक्सट्रैक्शन फिर शुरू करें"
+
+msgid "Finish"
+msgstr "पूरा करें"
+
+msgid "Or drag an archive onto this window. Supported formats: ZIP, 7z, tar, tar.gz, tar.bz2, tar.xz, tar.zst, and split archives."
+msgstr "या आर्काइव को इस विंडो पर खींचें। समर्थित फ़ॉर्मैट: ZIP, 7z, tar, tar.gz, tar.bz2, tar.xz, tar.zst और विभाजित आर्काइव।"
+
+msgid "Or drag an archive onto this window. Supported formats: ZIP, 7z, tar, tar.gz, tar.bz2, tar.xz, tar.zst, RAR, and split archives."
+msgstr "या आर्काइव को इस विंडो पर खींचें। समर्थित फ़ॉर्मैट: ZIP, 7z, tar, tar.gz, tar.bz2, tar.xz, tar.zst, RAR और विभाजित आर्काइव।"
+
+msgid "Opening {}…"
+msgstr "{} खोला जा रहा है…"
+
+msgid "Unable to open {}"
+msgstr "{} नहीं खोला जा सका"
+
+msgid "This archive is partially extracted to {}."
+msgstr "यह आर्काइव आंशिक रूप से {} में एक्सट्रैक्ट हुआ है।"
+
+msgid " The archive is kept."
+msgstr " आर्काइव रखा गया है।"
+
+msgid "All entries have been extracted to {}. Select Finish to remove the remaining temporary files."
+msgstr "सभी प्रविष्टियाँ {} में एक्सट्रैक्ट हो चुकी हैं। बची हुई अस्थायी फ़ाइलें हटाने के लिए पूरा करें चुनें।"
+
+msgid "Show in the Explorer context menu"
+msgstr "Explorer के संदर्भ मेन्यू में दिखाएँ"
+
+msgid "Show in the file manager's context menu"
+msgstr "फ़ाइल प्रबंधक के संदर्भ मेन्यू में दिखाएँ"
+
+msgid "Show in the Finder context menu"
+msgstr "Finder के संदर्भ मेन्यू में दिखाएँ"
+
+msgid "Open archive"
+msgstr "आर्काइव खोलें"
+
+msgid "Archives"
+msgstr "आर्काइव"
+
+msgid "All files"
+msgstr "सभी फ़ाइलें"
+
+msgid "Select destination folder"
+msgstr "गंतव्य फ़ोल्डर चुनें"
+
+msgid "Context menu entries added."
+msgstr "संदर्भ मेन्यू प्रविष्टियाँ जोड़ दी गई हैं।"
+
+msgid "Context menu entries removed."
+msgstr "संदर्भ मेन्यू प्रविष्टियाँ हटा दी गई हैं।"
+
+msgid "Move ZipAgent to the Applications folder and open it from there, then turn this on again."
+msgstr "ZipAgent को Applications फ़ोल्डर में ले जाएँ, उसे वहीं से खोलें, फिर इसे दोबारा चालू करें।"
+
+msgid "No entries remaining"
+msgstr "कोई प्रविष्टि शेष नहीं है"
+
+msgid "Reading archive… {}%"
+msgstr "आर्काइव पढ़ा जा रहा है… {}%"
+
+msgid "{} archive"
+msgstr "{} आर्काइव"
+
+msgid "{} entry"
+msgid_plural "{} entries"
+msgstr[0] "{} प्रविष्टि"
+msgstr[1] "{} प्रविष्टियाँ"
+
+msgid "{} in {} remaining"
+msgstr "{0} शेष ({1})"
+
+msgid "{} uncompressed"
+msgstr "असंपीड़ित आकार: {}"
+
+msgid "Disk space"
+msgstr "डिस्क की जगह"
+
+msgid "Calculating…"
+msgstr "गणना हो रही है…"
+
+msgid "Back"
+msgstr "वापस"
+
+msgid "Cancel"
+msgstr "रद्द करें"
+
+msgid "Close"
+msgstr "बंद करें"
+
+msgid "Pausing…"
+msgstr "रोका जा रहा है…"
+
+msgid "Pause"
+msgstr "रोकें"
+
+msgid "Resume"
+msgstr "फिर शुरू करें"
+
+msgid "Check again"
+msgstr "फिर जाँचें"
+
+msgid "Retry"
+msgstr "फिर कोशिश करें"
+
+msgid "Open folder"
+msgstr "फ़ोल्डर खोलें"
+
+msgid "Password required"
+msgstr "पासवर्ड आवश्यक है"
+
+msgid "Password"
+msgstr "पासवर्ड"
+
+msgid "Incorrect password."
+msgstr "पासवर्ड गलत है।"
+
+msgid "OK"
+msgstr "ठीक है"
+
+msgid "Replace or skip files"
+msgstr "फ़ाइलें बदलें या छोड़ें"
+
+msgid "Keep both"
+msgstr "दोनों रखें"
+
+msgid "Skip"
+msgstr "छोड़ें"
+
+msgid "Replace"
+msgstr "बदलें"
+
+msgid "Enter the password for {}."
+msgstr "{} के लिए पासवर्ड दर्ज करें।"
+
+msgid "Available"
+msgstr "उपलब्ध"
+
+msgid "Required, archive removed"
+msgstr "ज़रूरी, आर्काइव हटाने पर"
+
+msgid "Required, archive kept"
+msgstr "ज़रूरी, आर्काइव रखने पर"
+
+msgid "Reserved"
+msgstr "आरक्षित"
+
+msgid "Available after extraction"
+msgstr "एक्सट्रैक्शन के बाद उपलब्ध"
+
+msgid "Not enough"
+msgstr "पर्याप्त नहीं"
+
+msgid "Restore complete"
+msgstr "पुनर्स्थापन पूरा हुआ"
+
+msgid "Restore failed"
+msgstr "पुनर्स्थापन विफल हुआ"
+
+msgid "Restoring {}"
+msgstr "{} पुनर्स्थापित किया जा रहा है"
+
+msgid "Test complete"
+msgstr "जाँच पूरी हुई"
+
+msgid "Test failed"
+msgstr "जाँच विफल हुई"
+
+msgid "Testing {}"
+msgstr "{} की जाँच हो रही है"
+
+msgid "Extraction complete"
+msgstr "एक्सट्रैक्शन पूरा हुआ"
+
+msgid "Extraction paused"
+msgstr "एक्सट्रैक्शन रुका हुआ है"
+
+msgid "Extraction failed"
+msgstr "एक्सट्रैक्शन विफल हुआ"
+
+msgid "Insufficient disk space"
+msgstr "डिस्क में पर्याप्त जगह नहीं है"
+
+msgid "Extracting {}"
+msgstr "{} एक्सट्रैक्ट हो रहा है"
+
+msgid "Checking disk space…"
+msgstr "डिस्क की जगह जाँची जा रही है…"
+
+msgid "Converting it back to a standard archive. Extracted files are kept."
+msgstr "इसे वापस सामान्य आर्काइव में बदला जा रहा है। एक्सट्रैक्ट की गई फ़ाइलें रखी जाएँगी।"
+
+msgid "Verifying every entry. No files are written."
+msgstr "हर प्रविष्टि की जाँच हो रही है। कोई फ़ाइल नहीं लिखी जाएगी।"
+
+msgid "Pausing after the current batch…"
+msgstr "वर्तमान बैच के बाद रोका जाएगा…"
+
+msgid "Verifying archive before extracting…"
+msgstr "एक्सट्रैक्ट करने से पहले आर्काइव की जाँच हो रही है…"
+
+msgid "Progress is saved. The extraction can be resumed now or later."
+msgstr "प्रगति सहेज ली गई है। एक्सट्रैक्शन अभी या बाद में फिर शुरू किया जा सकता है।"
+
+msgid "All entries were extracted. The archive was kept."
+msgstr "सभी प्रविष्टियाँ एक्सट्रैक्ट हो गईं। आर्काइव रखा गया है।"
+
+msgid "All entries were extracted. The archive was removed."
+msgstr "सभी प्रविष्टियाँ एक्सट्रैक्ट हो गईं। आर्काइव हटा दिया गया है।"
+
+msgid "Test passed: 1 entry verified."
+msgid_plural "Test passed: {} entries verified."
+msgstr[0] "जाँच सफल: 1 प्रविष्टि सत्यापित हुई।"
+msgstr[1] "जाँच सफल: {} प्रविष्टियाँ सत्यापित हुईं।"
+
+msgid "'{}' already exists in {}."
+msgstr "'{}' पहले से {} में मौजूद है।"
+
+msgid "Replace deletes the existing file when the extraction completes. Skip keeps it, and the archive's copy is not kept. Keep both keeps it and adds the archive's copy with a number after its name."
+msgstr "एक्सट्रैक्शन पूरा होने पर बदलें मौजूदा फ़ाइल हटा देता है। छोड़ें उसे रखता है और आर्काइव की प्रति नहीं रखी जाती। दोनों रखें मौजूदा फ़ाइल रखता है और आर्काइव की प्रति नाम के बाद एक संख्या के साथ जोड़ता है।"
+
+msgid "Replace deletes the existing file when the extraction completes. Skip keeps it. Keep both keeps it and adds the archive's copy with a number after its name."
+msgstr "एक्सट्रैक्शन पूरा होने पर बदलें मौजूदा फ़ाइल हटा देता है। छोड़ें उसे रखता है। दोनों रखें मौजूदा फ़ाइल रखता है और आर्काइव की प्रति नाम के बाद एक संख्या के साथ जोड़ता है।"
+
+msgid "Do the same for the next file"
+msgid_plural "Do the same for the next {} files"
+msgstr[0] "अगली फ़ाइल के लिए भी यही करें"
+msgstr[1] "अगली {} फ़ाइलों के लिए भी यही करें"
+
+msgid "Files appeared in the destination after ZipAgent checked it. Nothing was modified. Try again."
+msgstr "ZipAgent द्वारा जाँचने के बाद गंतव्य में फ़ाइलें आ गईं। कुछ भी बदला नहीं गया। फिर से कोशिश करें।"
+
+msgid "Destination: {}"
+msgstr "गंतव्य: {}"
+
+msgid "{} of {}"
+msgstr "{1} में से {0}"
+
+msgid "Archive remaining: {}"
+msgstr "आर्काइव शेष: {}"
+
+msgid "Waiting for disk"
+msgstr "डिस्क की प्रतीक्षा हो रही है"
+
+msgid "{}/s, {} remaining"
+msgstr "{}/s, {} शेष"
+
+msgid "less than 5 seconds"
+msgstr "5 सेकंड से कम"
+
+msgid "{} second"
+msgid_plural "{} seconds"
+msgstr[0] "{} सेकंड"
+msgstr[1] "{} सेकंड"
+
+msgid "{} minute"
+msgid_plural "{} minutes"
+msgstr[0] "{} मिनट"
+msgstr[1] "{} मिनट"
+
+msgid "{} hour"
+msgid_plural "{} hours"
+msgstr[0] "{} घंटा"
+msgstr[1] "{} घंटे"
+
+msgid "the 1 entry"
+msgid_plural "the {} entries"
+msgstr[0] "1 प्रविष्टि"
+msgstr[1] "{} प्रविष्टियाँ"
+
+msgid "Extraction progress discarded. The archive was not modified. Extracted files remain in {}."
+msgstr "एक्सट्रैक्शन की प्रगति हटा दी गई। आर्काइव नहीं बदला गया। एक्सट्रैक्ट की गई फ़ाइलें {} में बनी रहेंगी।"
+
+msgid "Archive restored. It contains {} not yet extracted. Extracted files remain in {}."
+msgstr "आर्काइव पुनर्स्थापित हुआ। अभी एक्सट्रैक्ट होनी बाकी: {}। एक्सट्रैक्ट की गई फ़ाइलें {} में बनी रहेंगी।"
+
+msgid "1 replaced file remains in {1}, since the file extracted at its path is no longer in the archive."
+msgid_plural "{} replaced files remain in {}, since the files extracted at their paths are no longer in the archive."
+msgstr[0] "1 बदली हुई फ़ाइल {1} में बनी है, क्योंकि उसके स्थान पर एक्सट्रैक्ट की गई फ़ाइल अब आर्काइव में नहीं है।"
+msgstr[1] "{} बदली हुई फ़ाइलें {} में बनी हैं, क्योंकि उनके स्थानों पर एक्सट्रैक्ट की गई फ़ाइलें अब आर्काइव में नहीं हैं।"
+
+msgid "link"
+msgstr "लिंक"
+
+msgid "Progress is saved; the extraction can be resumed."
+msgstr "प्रगति सहेजी गई है; एक्सट्रैक्शन फिर शुरू किया जा सकता है।"
+
+msgid "Folder"
+msgstr "फ़ोल्डर"
+
+msgid "Link"
+msgstr "लिंक"
+
+msgid "{}. Turn off \"Remove the archive during extraction\" to extract it and keep the archive."
+msgstr "{}। आर्काइव को रखते हुए एक्सट्रैक्ट करने के लिए \"एक्सट्रैक्शन के दौरान आर्काइव हटाएँ\" बंद करें।"
+
+msgid "Extract with {} reserved"
+msgstr "{} आरक्षित करके एक्सट्रैक्ट करें"
+
+msgid "Extract without a reserve"
+msgstr "बिना आरक्षित जगह के एक्सट्रैक्ट करें"
+
+msgid "The reserve is all that stands in the way: {} is needed and {} is available, so it can run with {} reserved, with {} left once it finishes."
+msgstr "रास्ते में केवल आरक्षित जगह है: {} चाहिए और {} उपलब्ध है, इसलिए {} आरक्षित रखकर इसे चलाया जा सकता है, और पूरा होने पर {} बचेगा।"
+
+msgid "The reserve is all that stands in the way: {} is needed and {} is available, so it can run without one, with {} left once it finishes."
+msgstr "रास्ते में केवल आरक्षित जगह है: {} चाहिए और {} उपलब्ध है, इसलिए इसे बिना आरक्षित जगह के चलाया जा सकता है, और पूरा होने पर {} बचेगा।"
+
+msgid "Sufficient disk space"
+msgstr "पर्याप्त डिस्क जगह"
+
+msgid "Insufficient disk space. {} more is required."
+msgstr "डिस्क में पर्याप्त जगह नहीं है। {} और चाहिए।"
+
+msgid "Removing the archive during extraction requires only {}."
+msgstr "एक्सट्रैक्शन के दौरान आर्काइव हटाने पर केवल {} चाहिए।"
+
+msgid "There is also enough space to keep the archive."
+msgstr "आर्काइव रखने के लिए भी पर्याप्त जगह है।"
+
+msgid "Most of the required space is one solid block, which can only be released after it is fully extracted."
+msgstr "ज़रूरी जगह का ज़्यादातर हिस्सा एक ठोस ब्लॉक है, जो पूरी तरह एक्सट्रैक्ट होने के बाद ही खाली हो सकता है।"
+
+msgid "The destination is on another drive, so removing the archive does not free space there."
+msgstr "गंतव्य दूसरी ड्राइव पर है, इसलिए आर्काइव हटाने से वहाँ जगह खाली नहीं होगी।"
+
+msgid "This drive cannot release space inside a file, so the compressed archive remains whole until extraction completes."
+msgstr "यह ड्राइव किसी फ़ाइल के अंदर जगह खाली नहीं कर सकती, इसलिए एक्सट्रैक्शन पूरा होने तक संपीड़ित आर्काइव पूरा रहता है।"
+
+msgid "Available: {}. Required: {}, plus {} reserved."
+msgstr "उपलब्ध: {}। ज़रूरी: {}, और {} आरक्षित।"
+
+msgid "Settings…"
+msgstr "सेटिंग्स…"
+
+msgid "General"
+msgstr "सामान्य"
+
+msgid "Extraction"
+msgstr "एक्सट्रैक्शन"
+
+msgid "Integration"
+msgstr "एकीकरण"
+
+msgid "Advanced"
+msgstr "उन्नत"
+
+msgid "Appearance"
+msgstr "रूप"
+
+msgid "System follows the light or dark setting of the operating system."
+msgstr "सिस्टम चुनने पर ऑपरेटिंग सिस्टम की हल्की या गहरी सेटिंग अपनाई जाती है।"
+
+msgid "System"
+msgstr "सिस्टम"
+
+msgid "Light"
+msgstr "हल्का"
+
+msgid "Dark"
+msgstr "गहरा"
+
+msgid "After extracting"
+msgstr "एक्सट्रैक्ट करने के बाद"
+
+msgid "The destination folder opens in the file manager when an extraction completes."
+msgstr "एक्सट्रैक्शन पूरा होने पर गंतव्य फ़ोल्डर फ़ाइल प्रबंधक में खुलता है।"
+
+msgid "The result is shown in the window and nothing else is opened."
+msgstr "परिणाम विंडो में दिखाया जाता है और कुछ और नहीं खुलता।"
+
+msgid "Do nothing"
+msgstr "कुछ न करें"
+
+msgid "Open the folder"
+msgstr "फ़ोल्डर खोलें"
+
+msgid "Applies to the window the right-click menu opens. A test, a pause or a failure keeps it open."
+msgstr "यह संदर्भ मेन्यू से खुलने वाली विंडो पर लागू होता है। जाँच होने, रोके जाने या विफल होने पर वह खुली रहती है।"
+
+msgid "Every entry is read and checked before anything is extracted or removed, which takes longer."
+msgstr "कुछ भी एक्सट्रैक्ट करने या हटाने से पहले हर प्रविष्टि पढ़ी और जाँची जाती है, जिसमें अधिक समय लगता है।"
+
+msgid "Free space left untouched on the destination drive, so the system and other programs keep room to work."
+msgstr "गंतव्य ड्राइव पर छोड़ी गई खाली जगह, ताकि सिस्टम और दूसरे प्रोग्राम के पास काम करने के लिए जगह रहे।"
+
+msgid "Default destination"
+msgstr "डिफ़ॉल्ट गंतव्य"
+
+msgid "Each archive is extracted into a folder named after it inside the chosen folder. \"Extract here\" in the right-click menu still extracts next to the archive."
+msgstr "हर आर्काइव चुने गए फ़ोल्डर के अंदर अपने नाम वाले फ़ोल्डर में एक्सट्रैक्ट होता है। संदर्भ मेन्यू का \"Extract here\" अब भी आर्काइव के पास ही एक्सट्रैक्ट करता है।"
+
+msgid "Each archive is extracted into a folder named after it, next to the archive."
+msgstr "हर आर्काइव अपने नाम वाले फ़ोल्डर में, आर्काइव के पास ही एक्सट्रैक्ट होता है।"
+
+msgid "Next to the archive"
+msgstr "आर्काइव के पास"
+
+msgid "Always in a folder"
+msgstr "हमेशा एक फ़ोल्डर में"
+
+msgid "No folder chosen"
+msgstr "कोई फ़ोल्डर नहीं चुना गया"
+
+msgid "When a file already exists"
+msgstr "जब फ़ाइल पहले से मौजूद हो"
+
+msgid "Existing files are replaced. The old copies are kept until the extraction completes, then deleted."
+msgstr "मौजूदा फ़ाइलें बदल दी जाती हैं। पुरानी प्रतियाँ एक्सट्रैक्शन पूरा होने तक रखी जाती हैं, फिर हटा दी जाती हैं।"
+
+msgid "Existing files are kept, and the archive's copies of them are not."
+msgstr "मौजूदा फ़ाइलें रखी जाती हैं, और आर्काइव में उनकी प्रतियाँ नहीं रखी जातीं।"
+
+msgid "Each file already in the destination is shown, with the choice to replace it, skip it or keep both."
+msgstr "गंतव्य में पहले से मौजूद हर फ़ाइल दिखाई जाती है, और उसे बदलने, छोड़ने या दोनों रखने का विकल्प मिलता है।"
+
+msgid "Ask"
+msgstr "पूछें"
+
+msgid "Adds ZipAgent's extract and test entries to the right-click menu of archives."
+msgstr "आर्काइव के संदर्भ मेन्यू में ZipAgent की एक्सट्रैक्ट और जाँच वाली प्रविष्टियाँ जोड़ता है।"
+
+msgid "Settings file"
+msgstr "सेटिंग्स फ़ाइल"
+
+msgid "Settings are saved here as soon as they change."
+msgstr "सेटिंग्स बदलते ही यहाँ सहेज ली जाती हैं।"
+
+msgid "Show in Explorer"
+msgstr "Explorer में दिखाएँ"
+
+msgid "Show in Finder"
+msgstr "Finder में दिखाएँ"
+
+msgid "Show in the file manager"
+msgstr "फ़ाइल प्रबंधक में दिखाएँ"
+
+msgid "Every setting returns to its default, including the language and the appearance."
+msgstr "हर सेटिंग अपने डिफ़ॉल्ट पर लौट आती है, भाषा और रूप भी।"
+
+msgid "Reset all settings…"
+msgstr "सभी सेटिंग्स रीसेट करें…"
+
+msgid "Reset all settings?"
+msgstr "सभी सेटिंग्स रीसेट करें?"
+
+msgid "The language, the appearance and every extraction setting return to their defaults. The right-click menu is not changed."
+msgstr "भाषा, रूप और एक्सट्रैक्शन की हर सेटिंग अपने डिफ़ॉल्ट पर लौट आती है। संदर्भ मेन्यू नहीं बदला जाता।"
+
+msgid "Reset"
+msgstr "रीसेट करें"
+
+msgid "Select the default destination folder"
+msgstr "डिफ़ॉल्ट गंतव्य फ़ोल्डर चुनें"
+
+msgid "Archive {} of {}"
+msgstr "{1} में से आर्काइव {0}"
+
+msgid "All {} archives completed."
+msgstr "सभी {} आर्काइव पूरे हुए।"
+
+msgid "Archive {} of {}. 1 more archive has not started."
+msgid_plural "Archive {} of {}. {} more archives have not started."
+msgstr[0] "{1} में से आर्काइव {0}। 1 और आर्काइव शुरू नहीं हुआ।"
+msgstr[1] "{1} में से आर्काइव {0}। {2} और आर्काइव शुरू नहीं हुए।"
+
+msgid "Not started: {}."
+msgstr "शुरू नहीं हुए: {}।"
+
+msgid "Required: {}. Available: {}."
+msgstr "ज़रूरी: {}। उपलब्ध: {}।"
+
+msgid "Test cancelled. The archive was not modified."
+msgstr "जाँच रद्द हुई। आर्काइव नहीं बदला गया।"
+
+msgid "Extraction cancelled. The archive was not modified."
+msgstr "एक्सट्रैक्शन रद्द हुआ। आर्काइव नहीं बदला गया।"
+
+msgid "{} {}"
+msgstr "{} {}"
+
+msgid "{} {}."
+msgstr "{} {}।"
+
+msgid "Extract selected…"
+msgstr "चयनित एक्सट्रैक्ट करें…"
+
+msgid "{} item selected. Extracting the selection keeps the archive unchanged."
+msgid_plural "{} items selected. Extracting the selection keeps the archive unchanged."
+msgstr[0] "{} आइटम चुना गया। चयन को एक्सट्रैक्ट करने पर आर्काइव अपरिवर्तित रखा जाता है।"
+msgstr[1] "{} आइटम चुने गए। चयन को एक्सट्रैक्ट करने पर आर्काइव अपरिवर्तित रखा जाता है।"
+
+msgid "The selected entries were extracted. The archive was kept."
+msgstr "चयनित प्रविष्टियाँ एक्सट्रैक्ट हो गईं। आर्काइव रखा गया है।"
+
+msgid "Extract all"
+msgstr "सब एक्सट्रैक्ट करें"
+
+msgid "Extract {} archive inside"
+msgid_plural "Extract {} archives inside"
+msgstr[0] "अंदर का {} आर्काइव एक्सट्रैक्ट करें"
+msgstr[1] "अंदर के {} आर्काइव एक्सट्रैक्ट करें"
+
+msgid "Extract and remove {} archive inside"
+msgid_plural "Extract and remove {} archives inside"
+msgstr[0] "अंदर का {} आर्काइव एक्सट्रैक्ट और हटाएँ"
+msgstr[1] "अंदर के {} आर्काइव एक्सट्रैक्ट और हटाएँ"
+
+msgid "Only the files this run wrote were checked for archives."
+msgstr "इस रन में लिखी गई फ़ाइलों में ही आर्काइव खोजे गए।"
+
+msgid "Up to {} can be dragged out at once. Use Extract selected… for more."
+msgstr "एक बार में अधिकतम {} बाहर खींचा जा सकता है। इससे अधिक के लिए चयनित एक्सट्रैक्ट करें… का उपयोग करें।"
+
+msgid "Entries dragged out of the archive are still being extracted. Try again when they are done."
+msgstr "आर्काइव से बाहर खींची गई प्रविष्टियाँ अभी एक्सट्रैक्ट हो रही हैं। उनके पूरा होने पर फिर से प्रयास करें।"
+
+msgid "macOS adds these turned off. Turn them on once: right-click an archive in Finder, choose Quick Actions, then Customise…, and tick the ZipAgent actions."
+msgstr "macOS इन्हें बंद करके जोड़ता है। इन्हें एक बार चालू करें: Finder में किसी आर्काइव पर राइट-क्लिक करें, Quick Actions चुनें, फिर Customise…, और ZipAgent की क्रियाओं पर टिक लगाएँ।"
+
+msgid "To see them, tick them once under Quick Actions, Customise… in Finder."
+msgstr "इन्हें देखने के लिए Finder में Quick Actions, Customise… में इन पर एक बार टिक लगाएँ।"
+
+#: ui/messages.slint
+msgid "Select RAR volume {}"
+msgstr "RAR वॉल्यूम {} चुनें"
+
+msgid "RAR volume {} is still missing. Reopen the archive to try again."
+msgstr "RAR वॉल्यूम {} अभी भी नहीं मिला। फिर से कोशिश करने के लिए आर्काइव दोबारा खोलें।"
+
+msgid "Extraction complete except for the damaged entries."
+msgstr "एक्सट्रैक्शन पूरा हुआ, सिवाय क्षतिग्रस्त प्रविष्टियों के।"
+
+msgid "1 entry is damaged in the archive and was not extracted whole."
+msgid_plural "{} entries are damaged in the archive and were not extracted whole."
+msgstr[0] "आर्काइव में 1 प्रविष्टि क्षतिग्रस्त है और पूरी एक्सट्रैक्ट नहीं हुई।"
+msgstr[1] "आर्काइव में {} प्रविष्टियाँ क्षतिग्रस्त हैं और पूरी एक्सट्रैक्ट नहीं हुईं।"
+
+msgid "This list is saved in {}."
+msgstr "यह सूची {} में सहेजी गई है।"
+
+msgid "An entry in the archive is damaged: its data does not decode. ZipAgent can go past damaged entries. What decodes of each is saved as a file with .damaged added to its name, and the other entries are extracted as usual. The archive is kept, so nothing is lost."
+msgstr "आर्काइव की एक प्रविष्टि क्षतिग्रस्त है: उसका डेटा डीकोड नहीं होता। ZipAgent क्षतिग्रस्त प्रविष्टियों को छोड़कर आगे बढ़ सकता है। हर प्रविष्टि का जितना हिस्सा डीकोड होता है, वह उसके नाम में .damaged जोड़कर सहेजा जाता है, और बाकी प्रविष्टियाँ हमेशा की तरह एक्सट्रैक्ट होती हैं। आर्काइव रखा जाता है, इसलिए कुछ नहीं खोता।"
+
+msgid "An entry in the archive is damaged: its data does not decode. ZipAgent can go past damaged entries. What decodes of each is saved as a file with .damaged added to its name, and the other entries are extracted as usual. Their data is then removed from the archive with the rest, so no other program can try to read it again. In a solid block, the files after data that cannot be decoded are lost with nothing saved."
+msgstr "आर्काइव की एक प्रविष्टि क्षतिग्रस्त है: उसका डेटा डीकोड नहीं होता। ZipAgent क्षतिग्रस्त प्रविष्टियों को छोड़कर आगे बढ़ सकता है। हर प्रविष्टि का जितना हिस्सा डीकोड होता है, वह उसके नाम में .damaged जोड़कर सहेजा जाता है, और बाकी प्रविष्टियाँ हमेशा की तरह एक्सट्रैक्ट होती हैं। इसके बाद उनका डेटा बाकी सबके साथ आर्काइव से हटा दिया जाता है, इसलिए कोई दूसरा प्रोग्राम उसे दोबारा पढ़ने की कोशिश नहीं कर सकता। ठोस ब्लॉक में, जो डेटा डीकोड नहीं हो सकता उसके बाद की फ़ाइलें बिना कुछ सहेजे खो जाती हैं।"
+
+msgid "{}: nothing could be decoded, so nothing was saved."
+msgstr "{}: कुछ भी डीकोड नहीं हो सका, इसलिए कुछ नहीं सहेजा गया।"
+
+msgid "{}: lost with nothing saved, since it follows a damaged entry in the same solid block."
+msgstr "{}: बिना कुछ सहेजे खो गई, क्योंकि वह उसी ठोस ब्लॉक की एक क्षतिग्रस्त प्रविष्टि के बाद आती है।"
+
+msgid "{}: {} saved as {}, but its data does not match its checksum, so part of it is wrong."
+msgstr "{}: {} को {} नाम से सहेजा गया, पर उसका डेटा चेकसम से मेल नहीं खाता, इसलिए उसका कुछ हिस्सा गलत है।"
+
+msgid "{}: {} of {} saved as {}, where its data stopped decoding."
+msgstr "{0}: {2} में से {1} को {3} नाम से सहेजा गया, जहाँ उसका डेटा डीकोड होना बंद हो गया।"
+
+msgid "{}: {} saved as {}, but its data did not decode cleanly to the end."
+msgstr "{}: {} को {} नाम से सहेजा गया, पर उसका डेटा अंत तक बिना गड़बड़ी के डीकोड नहीं हुआ।"
+
+msgid "Remove their data and continue"
+msgstr "उनका डेटा हटाएँ और जारी रखें"
+
+msgid "Continue past damaged entries"
+msgstr "क्षतिग्रस्त प्रविष्टियों को छोड़कर जारी रखें"

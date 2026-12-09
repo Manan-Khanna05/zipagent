@@ -1,0 +1,652 @@
+//! Command line definition. Also the source of the shell completions and the
+//! man page, so the three never disagree.
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use clap::{Args, Parser, Subcommand};
+use clap_complete::Shell;
+use zipagent_core::sha256::Sha256Sum;
+
+pub const EXIT_FAILURE: u8 = 1;
+pub const EXIT_NO_SPACE: u8 = 3;
+pub const EXIT_DAMAGED: u8 = 4;
+pub const EXIT_PASSWORD: u8 = 5;
+pub const EXIT_SKIPPED: u8 = 6;
+pub const EXIT_PAUSED: u8 = 130;
+
+const ABOUT: &str = "Extract large archives in place, removing the archive progressively.";
+
+/// The long help, ending with the formats this build reads.
+macro_rules! long_about {
+    ($formats:literal) => {
+        concat!(
+            "\
+Extract large archives in place, removing the archive progressively.
+
+ZipAgent extracts an archive from its end and truncates each completed part from \
+the archive file, so the released space is reused for the next files. Free space \
+is required for the extracted files only, not for the files and the archive. The \
+space plan is checked before the archive is modified, and an interrupted \
+extraction resumes where it stopped when the same command is run again.
+
+With --keep-archive, ZipAgent extracts like any other tool and leaves the archive \
+unchanged; free space is then required for all extracted files.
+
+Supported: ZIP (including ZIP64 and self-extracting .exe), 7z, uncompressed tar, \
+gzip-compressed tar (.tar.gz, .tgz), bzip2-compressed tar (.tar.bz2, .tbz2, .tbz), \
+xz-compressed tar (.tar.xz, .txz), zstd-compressed tar (.tar.zst, .tzst), split archives (.001, .002, ...) of any of those",
+            $formats
+        )
+    };
+}
+
+#[cfg(feature = "rar")]
+const LONG_ABOUT: &str = long_about!(
+    ", and RAR, single files and volume sets (.part1.rar, .part2.rar, ... or .rar, \
+     .r00, ...). A solid RAR archive is extracted only with --keep-archive."
+);
+
+#[cfg(not(feature = "rar"))]
+const LONG_ABOUT: &str = long_about!(
+    ". This build does not include RAR support; the release builds from zipagent.dev \
+     and github.com/manan-khanna/zipagent/releases do."
+);
+
+const AFTER_LONG_HELP: &str = "\
+Examples:
+  zipagent check game.zip              Show the space plan without modifying anything
+  zipagent extract game.zip            Extract to ./game, removing game.zip during extraction
+  zipagent extract game.zip --keep-archive
+                                       Extract to ./game and keep game.zip unchanged
+  zipagent check game.zip --keep-archive
+                                       Show whether a standard extraction fits
+  zipagent x game.7z.001 -o D:\\Games   Extract a split archive from any of its parts
+  zipagent extract patch.zip -o Game --replace
+                                       Extract over an existing folder, replacing its files
+  zipagent extract a.zip b.7z c.tar.gz Extract several archives, one after another
+  zipagent extract game.zip --only docs --only bin/tool.exe
+                                       Extract only those entries, keeping game.zip
+  zipagent extract big.zip --verify-first --keep-free 10GB
+  zipagent extract old.zip --skip-damaged
+                                       Save what decodes of damaged entries as NAME.damaged
+  zipagent extract partial.zip --salvage
+                                       Recover the complete entries of a cut-off ZIP
+  zipagent test game.7z                Verify every entry without writing files
+  zipagent restore game.zip            Restore a partially extracted archive
+  zipagent pack old-site --keep-source Pack a folder into old-site.zip; the folder is kept
+  zipagent pack old-site --remove-sources --check
+                                       Show what packing in place would do and need
+  zipagent pack old-site --remove-sources
+                                       Pack a folder there is no room to copy: each file is
+                                       removed once it is safely in the archive
+  zipagent pack --restore old-site.zip Stop such a pack and put the files back
+  zipagent pack --finish old-site.zip  Stop such a pack where it is; nothing more is removed
+
+To resume an interrupted extraction, run the same command again. Progress is \
+stored in files next to the archive (<archive>.zipagent, <archive>.zipagent-tail \
+and, for an archive with folder entries, <archive>.zipagent-folders); do not \
+delete them while an extraction is incomplete. \
+To stop permanently instead, run restore: the entries not yet extracted become a \
+standard archive again. An extraction with --keep-archive resumes the same way and \
+keeps the archive when resumed.
+
+Several archives are processed one after another. extract checks the space for each \
+one just before it starts and stops at the first one that does not complete, then \
+lists what was extracted and what was not. check, test and list process every archive.
+
+Exit status:
+  0    success
+  1    failure (progress, if any, is saved)
+  2    invalid command line
+  3    insufficient disk space; the archive was not modified. With pack
+       --remove-sources, a disk that fills during the run leaves the batches before it
+       packed and their files removed from the folder: that progress is saved, and the
+       same command goes on once space is free
+  4    the archive is damaged; no files were removed
+  5    the archive is password protected and no correct password was provided
+  6    the extraction completed, but with --skip-damaged it went past damaged entries,
+       which are listed and were not extracted whole; with --salvage, entries were lost
+       or the archive ends before its index
+  130  paused with Ctrl+C; run the same command to resume
+With several archives, the status is that of the first archive that did not succeed.
+
+Encrypted archives (ZIP with ZipCrypto or AES, 7z with AES): ZipAgent prompts for \
+the password, or takes it from --password, the ZIPAGENT_PASSWORD environment \
+variable, the first line of the file named by --password-file, or the first line of \
+standard input with --password-stdin; only one of these can be given. The password is \
+verified on one file before the archive is modified. With several archives, a password \
+typed at the prompt is tried first on each next encrypted archive, and the prompt comes \
+back only if it does not open one. It is kept in memory only and never stored, so \
+resuming an interrupted extraction prompts again.";
+
+#[derive(Parser)]
+#[command(
+    name = "zipagent",
+    version,
+    about = ABOUT,
+    long_about = LONG_ABOUT,
+    after_long_help = AFTER_LONG_HELP,
+    propagate_version = true
+)]
+pub struct Cli {
+    #[command(subcommand)]
+    pub command: Command,
+
+    /// Print only errors and prompts
+    #[arg(short, long, global = true)]
+    pub quiet: bool,
+}
+
+#[derive(Subcommand)]
+pub enum Command {
+    /// Extract an archive, removing it progressively
+    #[command(
+        visible_alias = "x",
+        long_about = "Extract an archive, removing it progressively.\n\n\
+            Prints the space plan and asks for confirmation before starting. After an \
+            interruption by Ctrl+C, a crash or a full disk, run the same command to resume.\n\n\
+            With --keep-archive the archive is not modified and no confirmation is needed; \
+            free space is required for all extracted files.\n\n\
+            Files already in the destination folder are never overwritten unless --replace \
+            is given. Then they are moved into a .zipagent-replaced folder there before \
+            anything is extracted, and deleted when the extraction completes. restore moves \
+            them back, except where a file extracted in place, and no longer in the archive, \
+            took their path. A folder is never replaced.\n\n\
+            With --wait-for-space, an extraction that has started and then runs out of space \
+            (or is resumed with too little) prints how much more is needed and waits, \
+            checking the free space every few seconds, and resumes when it is there, exactly \
+            as running the same command again would. It gives up when one wait has lasted the time given, \
+            1 hour by default, and exits as it would without the option. Ctrl+C stops \
+            waiting; the progress stays saved. A fresh extraction whose plan does not fit \
+            still exits with status 3 at once.\n\n\
+            Several archives are extracted one after another. The space for each one is \
+            checked just before it starts, and the first one that does not complete stops \
+            the run.\n\n\
+            With --nested, once the archives given are done, the files each one wrote are \
+            checked by name and signature for archives, and those are extracted too, each in \
+            its own folder next to it. One level only: archives inside those are not scanned. \
+            A split set counts once, by its first volume, and only names with an archive \
+            extension are considered, so a .jar or a .docx is left alone.\n\n\
+            With --sha256, the archive is read once in full before anything is modified, and \
+            the run stops with nothing changed if its SHA-256 differs from the one given, \
+            which usually means a partial or different download. For a single file it is the \
+            file's hash; for a split set it is the hash of all volumes joined in order, as \
+            `cat game.7z.* | sha256sum` gives it. An extraction that is being resumed has \
+            already cut the archive, so its hash can no longer match: the check is skipped \
+            with a note.\n\n\
+            With --only, only the entries given, and everything inside the folders among \
+            them, are extracted, with paths as list shows them. The archive is kept, as with \
+            --keep-archive, which --only implies: the entries left out remain in it. A hard \
+            link given brings its target along. An interrupted extraction resumes with the \
+            same entries.\n\n\
+            An entry whose data does not decode stops the extraction where it is. With \
+            --skip-damaged it does not: what decoded of the entry is saved under its name plus \
+            .damaged, never under its own name, the extraction continues, and the end of the \
+            run lists every such entry with how many bytes were saved, leaves the list in the \
+            output folder as zipagent-damaged-entries.txt, and exits with status 6. A solid \
+            7z block goes on past a file that decodes to its end and only fails its checksum, \
+            so every other file of the block is still extracted. Where the block's decoder \
+            itself fails, nothing after that point can be decoded: the files after it in the \
+            same block are lost with nothing saved. This cannot be undone: the data of such \
+            entries is removed from the archive like every other entry's, so no other program \
+            can try to read it again, and restore cannot bring it back. It is never the \
+            default, it is asked about with the confirmation, and an interrupted extraction \
+            goes past damage only when --skip-damaged is given again. With --keep-archive \
+            nothing is removed, so nothing is lost by it.\n\n\
+            Before an entry is given up on, it is decoded a second time and has to fail at the \
+            same byte in the same way. That rules out a fault that does not repeat on a second \
+            read. It does not rule out one that does: the second pass reads through the \
+            operating system's cache, so a misread kept there is read again, and a failing \
+            drive can return the same wrong bytes every time.\n\n\
+            It covers ZIP entries that are stored or deflated, and 7z blocks that are stored \
+            or in LZMA, LZMA2, bzip2, Deflate or PPMd, with or without a BCJ or Delta filter. \
+            Other methods are never taken for damaged, and stop the extraction as without it. \
+            A tar has no checksums to find damage with. A compressed tar, a RAR archive and an \
+            encrypted archive refuse it, and it cannot be combined with --replace or \
+            --skip-existing. Damage to the archive's index or headers is refused before \
+            anything is extracted, as without it.\n\n\
+            With --salvage, a ZIP whose index (central directory) is missing or damaged, such \
+            as a download that stopped early, is read from the front, entry by entry, instead \
+            of being refused. Every entry whose header and data are all there and whose CRC-32 \
+            matches is written; stored and deflated entries are decoded, sizes are taken from \
+            a data descriptor or from where the deflate stream ends when the header has none. \
+            Entries that are cut off, damaged, encrypted or in another method are skipped and \
+            listed, on screen and in zipagent-damaged-entries.txt in the output folder, and \
+            the run exits with status 6; so does a run on an archive that ends before its \
+            index, since entries stored after the end cannot be named. The archive is only \
+            read, never modified, and nothing in the output folder is replaced. Names that \
+            would leave the output folder are refused as in any extraction."
+    )]
+    Extract {
+        #[command(flatten)]
+        target: Target,
+        #[command(flatten)]
+        keep: Keep,
+        #[command(flatten)]
+        replace: Replace,
+        /// Verify every entry before modifying the archive
+        #[arg(long)]
+        verify_first: bool,
+        /// Read the whole archive first and stop, with nothing modified, unless its
+        /// SHA-256 is HEX. For a split set, the hash of all volumes joined in
+        /// order. Skipped when resuming. Takes one archive
+        #[arg(long, value_name = "HEX")]
+        sha256: Option<Sha256Sum>,
+        #[command(flatten)]
+        space: Space,
+        /// Skip the confirmation prompt (required outside a terminal, unless
+        /// --keep-archive is given)
+        #[arg(short, long)]
+        yes: bool,
+        /// After extracting, extract the archives among the files it wrote,
+        /// one level deep
+        #[arg(long)]
+        nested: bool,
+        /// Extract only this entry, or everything inside this folder, as list
+        /// shows it. Repeat for several. Implies --keep-archive
+        #[arg(long, value_name = "PATH", conflicts_with = "nested")]
+        only: Vec<PathBuf>,
+        /// Go past damaged entries instead of stopping: save what decodes of
+        /// each as NAME.damaged and continue. Their bytes are removed from the
+        /// archive like the rest, so no other program can try them again
+        #[arg(long, conflicts_with_all = ["replace", "skip_existing"])]
+        skip_damaged: bool,
+        /// Recover the complete entries of a ZIP whose end is missing or
+        /// whose index is damaged, such as a download that stopped early.
+        /// The archive is only read, as with --keep-archive
+        #[arg(
+            long,
+            conflicts_with_all = ["replace", "skip_existing", "skip_damaged", "only", "nested", "verify_first", "wait_for_space"]
+        )]
+        salvage: bool,
+        /// When the disk fills during a run, wait for free space and resume
+        /// instead of exiting. Give a time limit as `=30m`, `=2h` or seconds
+        /// [default: 1h]. Ctrl+C stops waiting; the run stays resumable
+        #[arg(
+            long,
+            value_name = "DURATION",
+            num_args = 0..=1,
+            require_equals = true,
+            default_missing_value = "1h",
+            value_parser = parse_duration
+        )]
+        wait_for_space: Option<std::time::Duration>,
+    },
+    /// Show the space plan for an archive without modifying it
+    #[command(visible_alias = "c")]
+    Check {
+        #[command(flatten)]
+        target: Target,
+        #[command(flatten)]
+        keep: Keep,
+        #[command(flatten)]
+        replace: Replace,
+        #[command(flatten)]
+        space: Space,
+        /// Emit the space plan as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// List the entries of an archive
+    #[command(visible_alias = "l")]
+    List {
+        /// The archive, or any part of a split archive. Several can be given
+        #[arg(required = true, value_name = "ARCHIVE")]
+        archives: Vec<PathBuf>,
+        #[command(flatten)]
+        secret: Secret,
+        /// Emit the archive inventory as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Verify every entry of an archive without writing files
+    #[command(visible_alias = "t")]
+    Test {
+        /// The archive, or any part of a split archive. Several can be given
+        #[arg(required = true, value_name = "ARCHIVE")]
+        archives: Vec<PathBuf>,
+        #[command(flatten)]
+        secret: Secret,
+    },
+    /// Restore a partially extracted archive to a standard archive
+    #[command(
+        long_about = "Restore a partially extracted archive to a standard archive.\n\n\
+            An interrupted extraction leaves the archive containing only the entries not yet \
+            extracted, with its index saved alongside, so only ZipAgent can open it. restore \
+            appends a new index for those entries, so 7-Zip, WinRAR, unzip and tar can open it \
+            again. No data is moved; only the space for the new index is required. Files \
+            already extracted remain in the destination folder. If restore is interrupted, run \
+            it again, or run extract to resume the extraction instead.\n\n\
+            An extraction started with --keep-archive never modified the archive, so restore \
+            only discards its progress."
+    )]
+    Restore {
+        /// The partially extracted archive, or any part of a split archive
+        archive: PathBuf,
+        /// The destination folder the extraction was started with, if it was
+        /// not the default one
+        #[arg(short, long, value_name = "DIR")]
+        output: Option<PathBuf>,
+    },
+    /// Pack a folder into a new ZIP archive (--keep-source or --remove-sources)
+    #[command(
+        group(clap::ArgGroup::new("restore_or_finish").args(["restore", "finish"])),
+        long_about = "Pack a folder into a new ZIP archive. One of --keep-source and \
+            --remove-sources is required.\n\n\
+            With --keep-source the folder is kept unchanged, so free space is required for the \
+            whole archive. With --remove-sources each file is removed from the folder once it \
+            is safely in the archive, so a folder larger than the free space can be packed: \
+            free space is required for the largest file, the archive's index and the journal. \
+            Neither is a backup: one archive on the same disk as its files is one copy of \
+            them, and with --remove-sources it is the only copy.\n\n\
+            Every file, folder and symbolic link inside the folder becomes an entry, with its \
+            path relative to the folder, its modification time and its Unix permissions. Files \
+            are compressed with deflate, or stored with --store; a file deflate would make \
+            larger is stored. ZIP64 is used where a file, the archive or the number of entries \
+            needs it. Before the archive gets its name its index is read back with ZipAgent's \
+            own reader, so it extracts in place like any other ZIP; 7-Zip, unzip and bsdtar \
+            open it too.\n\n\
+            --keep-source writes the archive under its name plus .zipagent-pack-part, flushes \
+            it, reads its index back, and only then renames it, so an interrupted run never \
+            leaves a partial archive under the name given; the next run removes the leftover. \
+            An existing file is never overwritten.\n\n\
+            --remove-sources works in batches sized to the free space. A batch of files is \
+            compressed into <archive>.zipagent-packing and flushed to disk; every entry of it \
+            is read back, decoded and compared byte for byte with its file, read again; the \
+            journal <archive>.zipagent-pack records the batch; and only then are its files \
+            removed, each only if it is still the file that was compared. So every file is \
+            read twice. Files are removed directly, not moved to the trash. When everything \
+            is packed, the index is written, the archive gets its name, and the folders left \
+            empty are removed. After Ctrl+C, a crash or a full disk, run the same command \
+            again: it resumes from the journal, and compares each file a batch had not yet \
+            removed with the archive before removing it. A file that changes while it is \
+            packed, cannot be read, or that another program holds open on Windows is left in \
+            the folder and listed at the end. The exit status is then 1, as it is for a file \
+            --keep-hard-links kept: 0 only says the folder went into the archive whole. \
+            Outside a terminal --yes is required; in one, the folder's name is typed to \
+            confirm.\n\n\
+            --restore stops such a pack for good: the archive is completed with the files \
+            packed so far and extracted in place back into the folder. Give it the archive's \
+            name. If it is interrupted, run it again. A file that is in the folder where the \
+            archive has one is never deleted or written over: if it is not byte for byte the \
+            archive's, it keeps its name and the archive's copy is put next to it with a \
+            number added.\n\n\
+            --finish stops such a pack where it is and removes nothing more: the archive \
+            becomes a normal ZIP of the files packed so far, and whatever is still in the \
+            folder stays there.\n\n\
+            A resume removes files, so it only follows a journal that this computer recorded \
+            starting, in the profile of whoever started it. When that record is gone (the \
+            drive moved to another computer, another user, a profile that was reset), \
+            --finish still works, and so does --restore with --into <folder>, which names the \
+            folder to put the files back into. Neither deletes, writes over or changes anything \
+            already in a folder: --restore --into only adds the archive's files, and sets \
+            permissions and times only on folders it creates. If the folder was moved, \
+            --finish --into <folder> names where it is now.\n\n\
+            Refused before anything is written: an archive inside the folder, a drive's root, \
+            a mount point, system folders and the home folder taken whole, or a folder holding \
+            one of them, another drive mounted inside the folder, devices, pipes and sockets, \
+            junctions and other reparse points, cloud placeholders, names that are not valid \
+            Unicode, names with a backslash or a colon, names extraction would refuse on this \
+            system, and ZipAgent's own progress files. A symbolic link is stored as a link, \
+            never followed; links whose targets are outside the folder are stored too and \
+            listed. With --keep-source, hard links are packed as separate files.\n\n\
+            --remove-sources also refuses, before anything is touched: an archive on another \
+            drive than the folder, a folder on a network or FUSE file system, on FAT or exFAT, \
+            on Windows on anything but NTFS and ReFS, or inside a cloud-synced folder it can \
+            tell, files with other hard links (--keep-hard-links packs them and keeps them), \
+            files, folders and links, the folder itself included, with extended attributes \
+            (resource forks, Finder tags and comments, the mark of a downloaded file), access \
+            control lists, file flags, Windows attributes or alternate data streams, which a \
+            ZIP does not hold (--drop-metadata packs them without, and says how many items \
+            lose what), files that take much less room on disk than they hold \
+            (--allow-sparse), names in one folder that differ only in case where extraction \
+            would refuse them, and too little free space for the largest file. Never kept, \
+            for any file: creation and access times, the fraction of a second of a \
+            modification time, and owners and groups; setuid, setgid and sticky bits are not \
+            set again. The folder's own permissions and time come back with --restore, not \
+            with a later extraction, which makes the folder anew.\n\n\
+            Not guaranteed: on Linux and macOS another program can write to a file while it \
+            is packed; a change that alters the file's size or times is noticed and the file \
+            kept, a change that alters neither is not. A flush is as good as the drive's own \
+            promise that the data is on it.\n\n\
+            --check prints what would be packed and the space required, and writes nothing."
+    )]
+    Pack {
+        /// The folder to pack. With --restore or --finish, the archive of
+        /// the pack to stop
+        #[arg(value_name = "FOLDER")]
+        folder: PathBuf,
+        /// The archive to create [default: the folder's name plus .zip, next to it]
+        #[arg(short, long, value_name = "ARCHIVE")]
+        output: Option<PathBuf>,
+        /// Deflate level, from 1 (fastest) to 9 (smallest) [default: 6]
+        #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..=9))]
+        level: Option<u32>,
+        /// Store the files without compressing them
+        #[arg(long, conflicts_with = "level")]
+        store: bool,
+        /// Show what would be packed and the space required, without writing anything
+        #[arg(long)]
+        check: bool,
+        /// Keep the folder's files: write a normal archive next to them
+        #[arg(long, conflicts_with = "remove_sources")]
+        keep_source: bool,
+        /// Remove each file from the folder once it is safely in the archive
+        #[arg(long)]
+        remove_sources: bool,
+        /// With --remove-sources: do not ask. Without it the folder's name
+        /// has to be typed to confirm, which needs a terminal
+        #[arg(short, long)]
+        yes: bool,
+        /// Disk space left free while packing with --remove-sources, and
+        /// while --restore extracts
+        #[arg(long, value_name = "SIZE", default_value = "2GB", value_parser = parse_size)]
+        keep_free: u64,
+        /// With --remove-sources: pack files that have other hard links,
+        /// and keep them in the folder
+        #[arg(long, requires = "remove_sources")]
+        keep_hard_links: bool,
+        /// With --remove-sources: pack items whose extended attributes,
+        /// access control lists, flags or alternate data streams a ZIP
+        /// does not hold, losing those. What is lost is counted by kind
+        /// before anything is removed
+        #[arg(long, requires = "remove_sources")]
+        drop_metadata: bool,
+        /// With --remove-sources: pack files that take much less room on
+        /// disk than they hold, which extract back in full
+        #[arg(long, requires = "remove_sources")]
+        allow_sparse: bool,
+        /// Stop a pack that removes its sources for good and put the files
+        /// back in the folder. Takes the archive's name
+        #[arg(
+            long,
+            conflicts_with_all = ["keep_source", "remove_sources", "check", "store", "level", "output"]
+        )]
+        restore: bool,
+        /// With --restore, for a pack this computer has no record of
+        /// starting: the folder to put the files back into. With --finish,
+        /// for a pack whose folder was moved: where that folder is now,
+        /// which is only looked at
+        #[arg(long, value_name = "FOLDER", requires = "restore_or_finish")]
+        into: Option<PathBuf>,
+        /// Stop a pack that removes its sources where it is: the archive
+        /// becomes a normal ZIP of the files packed so far, and nothing
+        /// more is removed. Takes the archive's name
+        #[arg(
+            long,
+            conflicts_with_all = ["keep_source", "remove_sources", "check", "store", "level", "output", "restore"]
+        )]
+        finish: bool,
+    },
+    /// Print a shell completion script
+    #[command(long_about = "Print a shell completion script.\n\n\
+        bash:        zipagent completions bash > ~/.local/share/bash-completion/completions/zipagent\n\
+        zsh:         zipagent completions zsh > \"${fpath[1]}/_zipagent\"\n\
+        fish:        zipagent completions fish > ~/.config/fish/completions/zipagent.fish\n\
+        PowerShell:  zipagent completions powershell >> $PROFILE")]
+    Completions { shell: Shell },
+    /// Print the man page (roff)
+    #[command(long_about = "Print the man page in roff format.\n\n\
+        zipagent man > ~/.local/share/man/man1/zipagent.1")]
+    Man,
+}
+
+#[derive(Args)]
+pub struct Target {
+    /// The archive, or any part of a split archive. Several can be given
+    #[arg(required = true, value_name = "ARCHIVE")]
+    pub archives: Vec<PathBuf>,
+    /// Destination folder [default: a folder named after the archive, next to it].
+    /// With several archives, each one is extracted into this folder
+    #[arg(short, long, value_name = "DIR")]
+    pub output: Option<PathBuf>,
+    #[command(flatten)]
+    pub secret: Secret,
+}
+
+#[derive(Args)]
+pub struct Keep {
+    /// Keep the archive: extract without removing anything, like a standard
+    /// extraction. Free space is required for all extracted files
+    #[arg(long)]
+    pub keep_archive: bool,
+}
+
+#[derive(Args)]
+pub struct Replace {
+    /// Replace files that already exist in the destination folder. They are
+    /// moved into a .zipagent-replaced folder there and deleted when the
+    /// extraction completes
+    #[arg(long)]
+    pub replace: bool,
+    /// Keep files that already exist in the destination folder. The
+    /// archive's copies of them are extracted and then discarded, so when
+    /// the archive is removed, they are not kept anywhere
+    #[arg(long, conflicts_with = "replace")]
+    pub skip_existing: bool,
+}
+
+#[derive(Args, Clone)]
+pub struct Secret {
+    /// Password for an encrypted archive. If omitted, ZipAgent prompts for it
+    /// with hidden input, which is preferred: this value is visible to other
+    /// programs. The ZIPAGENT_PASSWORD environment variable is read when no
+    /// password option is given
+    #[arg(
+        short,
+        long,
+        value_name = "PASSWORD",
+        conflicts_with_all = ["password_file", "password_stdin"]
+    )]
+    pub password: Option<String>,
+    /// Read the password from the first line of this file. On Linux and
+    /// macOS a file that every user can read is refused (chmod 600 it)
+    #[arg(long, value_name = "PATH", conflicts_with = "password_stdin")]
+    pub password_file: Option<PathBuf>,
+    /// Read the password from the first line of standard input. ZipAgent
+    /// then never prompts for one, so a wrong password ends the run with
+    /// status 5; extract needs --yes or --keep-archive
+    #[arg(long)]
+    pub password_stdin: bool,
+    /// A password typed at the prompt that opened an archive, tried first
+    /// on the next encrypted archive of the same command. Shared by every
+    /// clone and held in memory only.
+    #[arg(skip)]
+    pub typed: Rc<RefCell<Option<String>>>,
+}
+
+#[derive(Args)]
+pub struct Space {
+    /// Disk space reserved during extraction, so the disk never fills completely
+    #[arg(long, value_name = "SIZE", default_value = "2GB", value_parser = parse_size)]
+    pub keep_free: u64,
+}
+
+/// Sizes like `500MB`, `2GB` or `1.5TB`, in powers of 1000 to match what
+/// ZipAgent prints.
+pub fn parse_size(s: &str) -> Result<u64, String> {
+    let s = s.trim();
+    let split = s
+        .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .unwrap_or(s.len());
+    let (num, unit) = s.split_at(split);
+    let num: f64 = num
+        .parse()
+        .map_err(|_| format!("'{s}' is not a valid size, such as 500MB or 2GB"))?;
+    let mult = match unit.trim().to_ascii_uppercase().as_str() {
+        "" | "B" => 1.0,
+        "K" | "KB" => 1e3,
+        "M" | "MB" => 1e6,
+        "G" | "GB" => 1e9,
+        "T" | "TB" => 1e12,
+        _ => return Err(format!("unknown unit in '{s}'. Use B, KB, MB, GB or TB")),
+    };
+    let bytes = num * mult;
+    // Saturating to u64::MAX would overflow every space check that adds
+    // the value, so a size that does not fit one is refused here.
+    if bytes >= u64::MAX as f64 {
+        return Err(format!("'{s}' is too large a size"));
+    }
+    Ok(bytes as u64)
+}
+
+/// Time limits like `30m`, `2h`, `1d` or `90s`; a bare number is seconds.
+pub fn parse_duration(s: &str) -> Result<std::time::Duration, String> {
+    let s = s.trim();
+    let bad = || format!("'{s}' is not a valid time, such as 30m, 2h or 90 (seconds)");
+    let split = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
+    let (num, unit) = s.split_at(split);
+    let num: u64 = num.parse().map_err(|_| bad())?;
+    let mult: u64 = match unit.trim().to_ascii_lowercase().as_str() {
+        "" | "s" => 1,
+        "m" => 60,
+        "h" => 3600,
+        "d" => 86400,
+        _ => return Err(bad()),
+    };
+    match num.checked_mul(mult) {
+        Some(secs) if secs > 0 && secs <= 365 * 86400 => Ok(std::time::Duration::from_secs(secs)),
+        _ => Err(format!("'{s}' must be between 1 second and 365 days")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory;
+
+    use super::*;
+
+    #[test]
+    fn times_parse() {
+        let secs = |s| parse_duration(s).map(|d| d.as_secs());
+        assert_eq!(secs("90"), Ok(90));
+        assert_eq!(secs("30m"), Ok(1800));
+        assert_eq!(secs("2H"), Ok(7200));
+        assert_eq!(secs("1d"), Ok(86400));
+        for bad in ["", "0", "m", "1.5h", "5w", "-3", "99999999999999999999d"] {
+            assert!(parse_duration(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn command_line_is_well_formed() {
+        Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn sizes_parse() {
+        assert_eq!(parse_size("0"), Ok(0));
+        assert_eq!(parse_size("500MB"), Ok(500_000_000));
+        assert_eq!(parse_size("2gb"), Ok(2_000_000_000));
+        assert_eq!(parse_size("1.5 TB"), Ok(1_500_000_000_000));
+        assert!(parse_size("ten").is_err());
+        assert!(parse_size("5PB").is_err());
+        // A value that saturates would overflow every space check that
+        // adds it, so it is refused here instead.
+        for absurd in ["18446744073709551615", "99999999999999999999999", "19EB"] {
+            assert!(parse_size(absurd).is_err(), "{absurd}");
+        }
+    }
+}

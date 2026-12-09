@@ -1,0 +1,665 @@
+import { Button, CheckBox, LineEdit, ScrollView, Spinner, Palette } from "std-widgets.slint";
+import { Theme, Meter } from "theme.slint";
+
+export enum Phase {
+    // Nothing running: the main window shows its settings and buttons.
+    idle,
+    checking,
+    verifying,
+    working,
+    pausing,
+    paused,
+    done,
+    failed,
+    no-space,
+}
+
+export struct PlanView {
+    ready: bool,
+    free: string,
+    // Required when the archive is kept, as for any extractor.
+    normal: string,
+    // Required when the archive is removed during extraction.
+    in-place: string,
+    // The plan is for keeping the archive.
+    keep-archive: bool,
+    needed: string,
+    keep: string,
+    after: string,
+    // What would be left once the extraction finishes, whatever the plan
+    // says about fitting. The offer to lower the reserve uses it too.
+    left: string,
+    fits: bool,
+    // What is missing when it does not fit, such as "1.4 GB".
+    short: string,
+    // A refusal or error to show instead of the verdict. Engine text stays
+    // English; "no entries remaining" is translated before it gets here.
+    refusal: string,
+    // The reasons under the plan, one whole sentence each so a translation
+    // can be a sentence too.
+    note-in-place: string,
+    note-keep: bool,
+    note-solid: bool,
+    note-other-drive: bool,
+    note-kept-whole: bool,
+    meter: float,
+}
+
+export struct TaskView {
+    phase: Phase,
+    is-test: bool,
+    heading: string,
+    detail: string,
+    // "Archive 2 of 3" when a right-click queued several.
+    step: string,
+    // "Not started: b.zip, c.zip." when a stop leaves archives queued.
+    rest: string,
+    // What the spinner says while checking: "Checking disk space…", or
+    // "Reading archive… 37%" while a long open reads through it.
+    busy: string,
+    // "Required: 3.5 MB. Available: 7.7 GB.", once the space is checked.
+    space: string,
+    fraction: float,
+    amounts: string,
+    rate: string,
+    archive-left: string,
+    message: string,
+    // The engine's own words for a failure, which stay English, shown under
+    // the translated message as a detail instead of inside its sentence.
+    reason: string,
+    // What the finished run could not do, in the engine's words. Shown after
+    // the message, as its own sentence.
+    warning: string,
+    // "Extract 3 archives inside" when the run left archives to offer.
+    // Empty hides the offer.
+    inside: string,
+    can-open-folder: bool,
+    can-retry: bool,
+    // Paused or stopped halfway: offer to undo it.
+    can-give-back: bool,
+    // The plan is short only because of the reserve, and the extraction
+    // would fit with less of it: whether there is such an offer, and the
+    // amount to name in it. An empty amount means it fits with no reserve.
+    lower-reserve: bool,
+    reserve-amount: string,
+    // The run stopped at a damaged entry and can go on past it. `damaged-note`
+    // says what that means; `damaged-confirm` asks first, since it removes the
+    // entries' data from the archive.
+    damaged-offer: bool,
+    damaged-confirm: bool,
+    damaged-note: string,
+    // After a run that went past damaged entries: how many, one line each,
+    // and where the list was saved.
+    damaged-summary: string,
+    damaged-list: string,
+    damaged-where: string,
+}
+
+component Row inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> strong;
+    // The value is what stands in the way.
+    in property <bool> bad;
+    // The plan is from before a run that has since finished.
+    in property <bool> stale;
+    spacing: 12px;
+    Text {
+        text: root.label;
+        color: Theme.muted;
+        horizontal-stretch: 1;
+        // Translations run longer than the English label, and a cut-off one
+        // is no use, so the label wraps instead.
+        wrap: word-wrap;
+        height: self.preferred-height;
+    }
+    Text {
+        text: root.value;
+        horizontal-alignment: right;
+        font-weight: root.strong ? 600 : 400;
+        color: root.bad ? Theme.danger : root.stale ? Theme.muted : Palette.foreground;
+    }
+}
+
+// The one-line answer of a plan, shared by the space panel and the small
+// task window.
+export component SpaceVerdict inherits Text {
+    in property <PlanView> plan;
+    in property <bool> stale;
+    text: root.plan.refusal != "" ? root.plan.refusal : root.plan.fits ? @tr("Sufficient disk space") : @tr("Insufficient disk space. {} more is required.", root.plan.short);
+    wrap: word-wrap;
+    height: self.preferred-height;
+    // A size up from the rows, so the answer leads the panel and still
+    // stands out where a script draws every weight alike.
+    font-size: 15px;
+    font-weight: 600;
+    color: root.stale ? Theme.muted : root.plan.refusal == "" && root.plan.fits ? Theme.success : Theme.danger;
+}
+
+// The reasons under a plan, one whole sentence each, so a translation can
+// be a sentence rather than pieces glued with spaces.
+export component SpaceNotes inherits VerticalLayout {
+    in property <PlanView> plan;
+    spacing: 2px;
+
+    if root.plan.note-in-place != "": Text {
+        text: @tr("Removing the archive during extraction requires only {}.", root.plan.note-in-place);
+        wrap: word-wrap;
+        height: self.preferred-height;
+        color: Theme.muted;
+        font-size: Theme.small-size;
+    }
+    if root.plan.note-keep: Text {
+        text: @tr("There is also enough space to keep the archive.");
+        wrap: word-wrap;
+        height: self.preferred-height;
+        color: Theme.muted;
+        font-size: Theme.small-size;
+    }
+    if root.plan.note-solid: Text {
+        text: @tr("Most of the required space is one solid block, which can only be released after it is fully extracted.");
+        wrap: word-wrap;
+        height: self.preferred-height;
+        color: Theme.muted;
+        font-size: Theme.small-size;
+    }
+    if root.plan.note-other-drive: Text {
+        text: @tr("The destination is on another drive, so removing the archive does not free space there.");
+        wrap: word-wrap;
+        height: self.preferred-height;
+        color: Theme.muted;
+        font-size: Theme.small-size;
+    }
+    if root.plan.note-kept-whole: Text {
+        text: @tr("This drive cannot release space inside a file, so the compressed archive remains whole until extraction completes.");
+        wrap: word-wrap;
+        height: self.preferred-height;
+        color: Theme.muted;
+        font-size: Theme.small-size;
+    }
+}
+
+// Show why extraction is blocked before the numbers can push the verdict
+// out of view in a small window.
+export component SpacePanel inherits VerticalLayout {
+    in property <PlanView> plan;
+    // A run has finished: the plan is from before it, so it steps back and
+    // the outcome in the footer leads.
+    in property <bool> stale;
+    padding: 16px;
+    spacing: 6px;
+    alignment: start;
+
+    // A section label like the tree's column headers, so the verdict under
+    // it reads as the heading.
+    Text {
+        text: @tr("Disk space");
+        color: Theme.muted;
+        font-size: Theme.small-size;
+        font-weight: 600;
+    }
+    if !root.plan.ready: HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        Spinner {
+            indeterminate: true;
+            width: 16px;
+            height: 16px;
+        }
+        Text {
+            text: @tr("Calculating…");
+            color: Theme.muted;
+            vertical-alignment: center;
+        }
+    }
+    if root.plan.ready: VerticalLayout {
+        spacing: 6px;
+        SpaceVerdict {
+            plan: root.plan;
+            stale: root.stale;
+        }
+        Row {
+            label: @tr("Available");
+            value: root.plan.free;
+            stale: root.stale;
+        }
+        // Both ways, the chosen one in bold, so the difference the archive
+        // makes is in plain view.
+        Row {
+            label: @tr("Required, archive removed");
+            value: root.plan.in-place;
+            strong: !root.plan.keep-archive;
+            stale: root.stale;
+        }
+        Row {
+            label: @tr("Required, archive kept");
+            value: root.plan.normal;
+            strong: root.plan.keep-archive;
+            stale: root.stale;
+        }
+        Row {
+            label: @tr("Reserved");
+            value: root.plan.keep;
+            stale: root.stale;
+        }
+        // A bare dash read as missing data; the row names the problem.
+        Row {
+            label: @tr("Available after extraction");
+            value: root.plan.refusal == "" && !root.plan.fits ? @tr("Not enough") : root.plan.after;
+            bad: root.plan.refusal == "" && !root.plan.fits;
+            stale: root.stale;
+        }
+        Meter {
+            value: root.plan.meter;
+            bad: !root.plan.fits;
+            opacity: root.stale ? 0.5 : 1;
+        }
+        // Advice about the archive no longer applies once the run is over.
+        if !root.stale && (root.plan.note-in-place != "" || root.plan.note-keep || root.plan.note-solid || root.plan.note-other-drive || root.plan.note-kept-whole): SpaceNotes {
+            plan: root.plan;
+        }
+    }
+}
+
+// The bar and numbers of a run. Shared by the main window and the small task
+// window, so both read the same.
+export component Progress inherits VerticalLayout {
+    in property <TaskView> task;
+    spacing: 8px;
+    vertical-stretch: 0;
+
+    // The disk-space meter's bar, so the two read as one design. Checking,
+    // which has no fraction, shows a spinner instead (Busy).
+    Meter {
+        value: root.task.fraction;
+        accessible-role: progress-indicator;
+        accessible-value: round(root.task.fraction * 100);
+        accessible-value-minimum: 0;
+        accessible-value-maximum: 100;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: root.task.amounts;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        Text {
+            text: root.task.rate;
+            color: Theme.muted;
+            horizontal-alignment: right;
+        }
+    }
+    if root.task.archive-left != "": Text {
+        text: root.task.archive-left;
+        color: Theme.muted;
+        font-size: Theme.small-size;
+    }
+}
+
+// The message under a finished, paused or failed run, in the reader's
+// language first, and the engine's English reason under it as a detail.
+export component Outcome inherits VerticalLayout {
+    in property <TaskView> task;
+    alignment: center;
+    spacing: 4px;
+    Text {
+        text: root.task.warning == "" ? root.task.message : @tr("{} {}.", root.task.message, root.task.warning);
+        wrap: word-wrap;
+        height: self.preferred-height;
+        color: root.task.phase == Phase.failed || root.task.phase == Phase.no-space ? Theme.danger : Palette.foreground;
+    }
+    if root.task.reason != "": Text {
+        text: root.task.reason;
+        wrap: word-wrap;
+        height: self.preferred-height;
+        color: Theme.muted;
+        font-size: Theme.small-size;
+    }
+    if root.task.damaged-offer: Text {
+        text: root.task.damaged-note;
+        wrap: word-wrap;
+        height: self.preferred-height;
+        font-size: Theme.small-size;
+    }
+    if root.task.damaged-summary != "": Text {
+        text: root.task.damaged-summary;
+        wrap: word-wrap;
+        height: self.preferred-height;
+        font-weight: 600;
+        color: Theme.danger;
+    }
+    // A long list scrolls instead of pushing the buttons out of the window.
+    if root.task.damaged-summary != "": ScrollView {
+        height: min(damaged-lines.preferred-height, 110px);
+        content-height: damaged-lines.preferred-height;
+        damaged-lines := Text {
+            width: parent.width - 14px;
+            text: root.task.damaged-list;
+            wrap: word-wrap;
+            font-size: Theme.small-size;
+        }
+    }
+    if root.task.damaged-where != "": Text {
+        text: root.task.damaged-where;
+        wrap: word-wrap;
+        height: self.preferred-height;
+        color: Theme.muted;
+        font-size: Theme.small-size;
+    }
+}
+
+export component Busy inherits HorizontalLayout {
+    in property <string> text;
+    alignment: start;
+    spacing: 8px;
+    Spinner {
+        indeterminate: true;
+        width: 16px;
+        height: 16px;
+    }
+    Text {
+        text: root.text;
+        color: Theme.muted;
+        vertical-alignment: center;
+    }
+}
+
+export component TaskButtons inherits HorizontalLayout {
+    in property <TaskView> task;
+    // The task window offers Close; the main window has its own way out.
+    in property <bool> closable;
+    // The task window offers to go on with a smaller reserve; the main
+    // window has the field, so it does not.
+    in property <bool> offer-reserve: false;
+    callback pause();
+    callback resume();
+    callback open-folder();
+    callback extract-inside();
+    callback close();
+    callback back();
+    callback give-back();
+    callback lower-reserve();
+    callback skip-damaged();
+    // The person pressed "Continue past damaged entries" and is being asked
+    // to confirm; nothing else is offered until they answer.
+    property <bool> asking: false;
+
+    alignment: end;
+    spacing: 8px;
+
+    if root.asking: Button {
+        text: @tr("Cancel");
+        clicked => {
+            root.asking = false;
+        }
+    }
+    if root.asking: Button {
+        text: @tr("Remove their data and continue");
+        primary: true;
+        clicked => {
+            root.asking = false;
+            root.skip-damaged();
+        }
+    }
+
+    if !root.asking && root.task.can-give-back: Button {
+        text: @tr("Restore archive");
+        clicked => {
+            root.give-back();
+        }
+    }
+
+    if !root.asking && !root.closable && (root.task.phase == Phase.paused || root.task.phase == Phase.failed || root.task.phase == Phase.no-space || (root.task.phase == Phase.done && !root.task.can-open-folder)): Button {
+        text: @tr("Back");
+        clicked => {
+            root.back();
+        }
+    }
+    // Checking and testing are safe to cut short, so they can be cancelled.
+    if !root.asking && root.closable && root.task.phase != Phase.working && root.task.phase != Phase.pausing: Button {
+        text: root.task.phase == Phase.checking || root.task.phase == Phase.verifying ? @tr("Cancel") : @tr("Close");
+        clicked => {
+            root.close();
+        }
+    }
+    if root.task.phase == Phase.working || root.task.phase == Phase.pausing: Button {
+        text: root.task.phase == Phase.pausing ? @tr("Pausing…") : @tr("Pause");
+        enabled: root.task.phase == Phase.working;
+        clicked => {
+            root.pause();
+        }
+    }
+    if root.task.phase == Phase.paused: Button {
+        text: @tr("Resume");
+        primary: true;
+        clicked => {
+            root.resume();
+        }
+    }
+    if !root.asking && root.task.can-retry && (root.task.phase == Phase.failed || root.task.phase == Phase.no-space): Button {
+        text: root.task.phase == Phase.no-space ? @tr("Check again") : @tr("Retry");
+        // The way forward, unless the offer of a smaller reserve or of going
+        // past damage is.
+        primary: !(root.offer-reserve && root.task.lower-reserve) && !root.task.damaged-offer;
+        clicked => {
+            root.resume();
+        }
+    }
+    if !root.asking && root.task.damaged-offer && root.task.phase == Phase.failed: Button {
+        text: @tr("Continue past damaged entries");
+        primary: true;
+        clicked => {
+            if (root.task.damaged-confirm) {
+                root.asking = true;
+            } else {
+                root.skip-damaged();
+            }
+        }
+    }
+    if root.offer-reserve && root.task.lower-reserve: Button {
+        text: root.task.reserve-amount == "" ? @tr("Extract without a reserve") : @tr("Extract with {} reserved", root.task.reserve-amount);
+        primary: true;
+        clicked => {
+            root.lower-reserve();
+        }
+    }
+    if !root.asking && root.task.phase == Phase.done && root.task.inside != "": Button {
+        text: root.task.inside;
+        clicked => {
+            root.extract-inside();
+        }
+    }
+    if !root.asking && root.task.phase == Phase.done && root.task.can-open-folder: Button {
+        text: @tr("Open folder");
+        primary: true;
+        clicked => {
+            root.open-folder();
+        }
+    }
+}
+
+// Asks for an archive's password over the whole window, so nothing else can
+// be clicked while it is up. A new one is made for every question, so the
+// field starts empty and focused.
+export component PasswordPrompt inherits Rectangle {
+    in property <string> name;
+    in property <bool> wrong;
+    callback ok(string);
+    callback cancel();
+
+    background: Theme.scrim;
+    // Swallows clicks meant for what is underneath.
+    TouchArea { }
+
+    FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.cancel();
+                return accept;
+            }
+            reject
+        }
+
+        Rectangle {
+            width: min(380px, root.width - 32px);
+            height: card.preferred-height;
+            background: Palette.background;
+            border-radius: Theme.card-radius;
+            border-width: 1px;
+            border-color: Theme.line;
+            drop-shadow-blur: 24px;
+            drop-shadow-offset-y: 8px;
+            drop-shadow-color: Theme.shadow;
+
+            card := VerticalLayout {
+                padding: Theme.gutter;
+                spacing: 10px;
+                Text {
+                    text: @tr("Password required");
+                    font-size: 15px;
+                    font-weight: 600;
+                }
+                Text {
+                    text: @tr("Enter the password for {}.", root.name);
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                }
+                input := LineEdit {
+                    input-type: password;
+                    placeholder-text: @tr("Password");
+                    accepted(text) => {
+                        root.ok(text);
+                    }
+                }
+                if root.wrong: Text {
+                    text: @tr("Incorrect password.");
+                    color: Theme.danger;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button {
+                        text: @tr("Cancel");
+                        clicked => {
+                            root.cancel();
+                        }
+                    }
+                    Button {
+                        text: @tr("OK");
+                        primary: true;
+                        clicked => {
+                            root.ok(input.text);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    init => {
+        input.focus();
+    }
+}
+
+// Asks, before anything is touched, what to do with a file already in the
+// destination folder, one file at a time until the person answers for the
+// rest. Laid out like the password prompt.
+export component ReplacePrompt inherits Rectangle {
+    in property <string> text;
+    // What each answer does.
+    in property <string> note;
+    // The offer to answer for the files after this one; empty for the last.
+    in property <string> rest;
+    in-out property <bool> for-rest;
+    // 0 replace, 1 skip, 2 keep both, and whether it is for the rest too.
+    callback answer(int, bool);
+    callback cancel();
+
+    background: Theme.scrim;
+    // Swallows clicks meant for what is underneath.
+    TouchArea { }
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.cancel();
+                return accept;
+            }
+            if event.text == Key.Return {
+                root.answer(0, root.for-rest);
+                return accept;
+            }
+            reject
+        }
+
+        Rectangle {
+            width: min(440px, root.width - 32px);
+            height: card.preferred-height;
+            background: Palette.background;
+            border-radius: Theme.card-radius;
+            border-width: 1px;
+            border-color: Theme.line;
+            drop-shadow-blur: 24px;
+            drop-shadow-offset-y: 8px;
+            drop-shadow-color: Theme.shadow;
+
+            card := VerticalLayout {
+                padding: Theme.gutter;
+                spacing: 8px;
+                Text {
+                    text: @tr("Replace or skip files");
+                    font-size: 15px;
+                    font-weight: 600;
+                }
+                Text {
+                    text: root.text;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: root.note;
+                    color: Theme.muted;
+                    font-size: Theme.small-size;
+                    wrap: word-wrap;
+                }
+                if root.rest != "": CheckBox {
+                    text: root.rest;
+                    checked <=> root.for-rest;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button {
+                        text: @tr("Cancel");
+                        clicked => {
+                            root.cancel();
+                        }
+                    }
+                    Button {
+                        text: @tr("Keep both");
+                        clicked => {
+                            root.answer(2, root.for-rest);
+                        }
+                    }
+                    Button {
+                        text: @tr("Skip");
+                        clicked => {
+                            root.answer(1, root.for-rest);
+                        }
+                    }
+                    Button {
+                        text: @tr("Replace");
+                        primary: true;
+                        clicked => {
+                            root.answer(0, root.for-rest);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    init => {
+        scope.focus();
+    }
+}

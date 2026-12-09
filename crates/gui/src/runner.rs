@@ -1,0 +1,421 @@
+//! Runs one request at a time on a worker thread and keeps a [`Task`] up to
+//! date for whichever window shows it.
+
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+
+use slint::{Timer, TimerMode};
+
+use crate::task::{Queue, Task};
+use crate::work::{self, Counters, Request, Update};
+use crate::{password, replace};
+
+/// About ten refreshes a second: smooth to the eye, and cheap however fast
+/// the disk is, since the worker only bumps counters.
+const TICK: Duration = Duration::from_millis(100);
+
+thread_local! {
+    // Updates come from the worker thread through the event loop, and only
+    // `Send` data can make that trip, so they find the runner here.
+    static RUNNER: RefCell<Option<Rc<Runner>>> = const { RefCell::new(None) };
+}
+
+pub struct Runner {
+    pub task: RefCell<Option<Task>>,
+    request: RefCell<Option<Request>>,
+    counters: Arc<Counters>,
+    timer: Timer,
+    quit_when_stopped: Cell<bool>,
+    show: Box<dyn Fn(&Task)>,
+    /// Archives still to do after the current one, from a right-click on
+    /// several. The next starts only once the current one is done.
+    queue: RefCell<VecDeque<(Task, Request)>>,
+    /// Which of how many the current one is, counting from 1.
+    place: Cell<(usize, usize)>,
+    /// Called once every queued archive is extracted.
+    when_extracted: RefCell<Option<Box<dyn Fn()>>>,
+}
+
+impl Runner {
+    pub fn install(show: impl Fn(&Task) + 'static) -> Rc<Self> {
+        let runner = Rc::new(Self {
+            task: RefCell::new(None),
+            request: RefCell::new(None),
+            counters: Arc::new(Counters::default()),
+            timer: Timer::default(),
+            quit_when_stopped: Cell::new(false),
+            show: Box::new(show),
+            queue: RefCell::default(),
+            place: Cell::new((1, 1)),
+            when_extracted: RefCell::new(None),
+        });
+        RUNNER.with(|r| *r.borrow_mut() = Some(runner.clone()));
+        runner
+    }
+
+    /// Runs `f` when the last queued archive is extracted. Not after a test,
+    /// a restore, a pause or a failure, whose outcome is still on screen.
+    pub fn when_extracted(&self, f: impl Fn() + 'static) {
+        *self.when_extracted.borrow_mut() = Some(Box::new(f));
+    }
+
+    /// The archive the last request works on, which a nested run's window
+    /// needs instead of the parent it no longer has.
+    pub fn archive(&self) -> Option<std::path::PathBuf> {
+        self.request
+            .borrow()
+            .as_ref()
+            .map(|r| r.archive().to_path_buf())
+    }
+
+    /// Forgets the last request, so the window that opens another archive
+    /// does not answer for the one before it.
+    pub fn forget_request(&self) {
+        *self.request.borrow_mut() = None;
+    }
+
+    /// Forgets the archives still queued after the current one. A run that
+    /// is not a step of the queue calls this before it starts.
+    pub fn clear_queue(&self) {
+        self.queue.borrow_mut().clear();
+        self.place.set((1, 1));
+    }
+
+    /// The reserve the last request runs with, after a lowered offer.
+    pub fn keep_free(&self) -> Option<u64> {
+        match self.request.borrow().as_ref()? {
+            Request::Extract { keep_free, .. } => Some(*keep_free),
+            _ => None,
+        }
+    }
+
+    /// The password the last request opened its archive with, if any.
+    pub fn password(&self) -> Option<String> {
+        self.request
+            .borrow()
+            .as_ref()?
+            .password()
+            .map(str::to_string)
+    }
+
+    /// Stops a paused or failed extraction for good, giving the archive
+    /// back. The engine's journal makes this safe at any point that isn't
+    /// mid-run.
+    pub fn give_back(&self) {
+        if self.running() {
+            return;
+        }
+        let Some(archive) = self
+            .request
+            .borrow()
+            .as_ref()
+            .map(|r| r.archive().to_path_buf())
+        else {
+            return;
+        };
+        let name = self
+            .task
+            .borrow()
+            .as_ref()
+            .map_or_else(String::new, |t| t.name().to_string());
+        // Stopping one archive for good stops the rest too; nothing more
+        // starts behind the person's back.
+        self.queue.borrow_mut().clear();
+        self.place.set((1, 1));
+        self.start(Task::restore(&name), Request::Restore { archive });
+    }
+
+    /// Shows the task again as it stands, such as after the language
+    /// changed, without touching it.
+    pub fn redraw(&self) {
+        if let Some(t) = self.task.borrow().as_ref() {
+            (self.show)(t);
+        }
+    }
+
+    pub fn running(&self) -> bool {
+        self.task.borrow().as_ref().is_some_and(Task::running)
+    }
+
+    pub fn start(&self, task: Task, request: Request) {
+        self.start_after(|_| {}, task, request);
+    }
+
+    /// Runs each in turn, the next once the last is done. One that pauses,
+    /// fails or doesn't fit holds the rest until it is resumed and done.
+    pub fn start_queue(&self, jobs: Vec<(Task, Request)>) {
+        let mut jobs = VecDeque::from(jobs);
+        let Some((task, request)) = jobs.pop_front() else {
+            return;
+        };
+        self.place.set((1, jobs.len() + 1));
+        *self.queue.borrow_mut() = jobs;
+        self.start(task, request);
+    }
+
+    /// "Archive 2 of 3" while several are queued, and what is left when one
+    /// stops them. The window turns it into a sentence, in its language.
+    fn step(&self, task: &Task) -> Queue {
+        let (at, of) = self.place.get();
+        if of < 2 {
+            return Queue::Single;
+        }
+        let left = of - at;
+        if task.view.phase == crate::Phase::Done && left == 0 {
+            return Queue::All { of };
+        }
+        if task.running() || left == 0 {
+            return Queue::Of { at, of };
+        }
+        Queue::Waiting {
+            at,
+            of,
+            left,
+            rest: self
+                .queue
+                .borrow()
+                .iter()
+                .map(|(task, _)| task.name().to_string())
+                .collect(),
+        }
+    }
+
+    /// Starts the next queued archive if the current one is done.
+    fn next_in_queue(&self) -> bool {
+        let done = self
+            .task
+            .borrow()
+            .as_ref()
+            .is_some_and(|t| t.view.phase == crate::Phase::Done);
+        if !done {
+            return false;
+        }
+        let next = self.queue.borrow_mut().pop_front();
+        let Some((task, request)) = next else {
+            return false;
+        };
+        let (at, of) = self.place.get();
+        self.place.set((at + 1, of));
+        self.start(task, request);
+        true
+    }
+
+    /// Like [`Self::start`], with `before` run first on the worker thread,
+    /// for cleanup that may have to wait on the disk. It gets the run's
+    /// counters, which is where a scan of the archive is handed on.
+    pub fn start_after(
+        &self,
+        before: impl FnOnce(&Counters) + Send + 'static,
+        task: Task,
+        request: Request,
+    ) {
+        *self.task.borrow_mut() = Some(task);
+        *self.request.borrow_mut() = Some(request);
+        self.launch(before);
+    }
+
+    /// Runs the last request again: after a pause, a failure or freeing
+    /// space. The engine picks up from its journal.
+    pub fn retry(&self) {
+        if self.running() || self.request.borrow().is_none() {
+            return;
+        }
+        self.launch(|_| {});
+    }
+
+    /// Runs the last extraction again with less reserved space, as the
+    /// no-space state offers when the plan fits without it. Only this run:
+    /// the saved default does not change.
+    pub fn lower_reserve(&self) {
+        if self.running() {
+            return;
+        }
+        let Some(offer) = self.task.borrow().as_ref().and_then(|t| t.lower_reserve) else {
+            return;
+        };
+        let lowered = self
+            .request
+            .borrow_mut()
+            .as_mut()
+            .is_some_and(|r| r.set_keep_free(offer));
+        if lowered {
+            self.launch(|_| {});
+        }
+    }
+
+    /// Runs the last extraction again, this time going past damaged entries,
+    /// as the failed state offers once the person has confirmed. Only this
+    /// window's run: nothing is saved, and a run started later stops at
+    /// damage again.
+    pub fn skip_damaged(&self) {
+        if self.running() {
+            return;
+        }
+        let offered = self
+            .task
+            .borrow()
+            .as_ref()
+            .is_some_and(|t| t.view.damaged_offer);
+        let allowed = offered
+            && self
+                .request
+                .borrow_mut()
+                .as_mut()
+                .is_some_and(Request::set_skip_damaged);
+        if allowed {
+            self.launch(|_| {});
+        }
+    }
+
+    fn launch(&self, before: impl FnOnce(&Counters) + Send + 'static) {
+        let Some(request) = self.request.borrow().clone() else {
+            return;
+        };
+        self.counters.reset();
+        self.update(|t| t.apply(Update::Checking));
+        let counters = self.counters.clone();
+        let name = self
+            .task
+            .borrow()
+            .as_ref()
+            .map_or_else(String::new, |t| t.name().to_string());
+        std::thread::spawn(move || {
+            before(&counters);
+            let send = |u: Update| {
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(r) = RUNNER.with(|r| r.borrow().clone()) {
+                        r.on_update(u);
+                    }
+                });
+            };
+            work::run(
+                &request,
+                &counters,
+                &send,
+                &mut |wrong| password::ask(&name, wrong),
+                &mut replace::ask,
+            );
+        });
+        self.timer.start(TimerMode::Repeated, TICK, || {
+            if let Some(r) = RUNNER.with(|r| r.borrow().clone()) {
+                r.tick();
+            }
+        });
+    }
+
+    pub fn pause(&self) {
+        let mut asked = false;
+        self.update(|t| asked = t.request_pause());
+        if asked {
+            self.counters.stop.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Whether the window may close now. A run that is writing is paused
+    /// first, and the app quits once the engine has stopped cleanly.
+    pub fn may_close(&self) -> bool {
+        if !self.running() {
+            return true;
+        }
+        let writing =
+            self.task.borrow().as_ref().is_some_and(|t| {
+                matches!(t.view.phase, crate::Phase::Working | crate::Phase::Pausing)
+            });
+        if !writing {
+            // Checking and testing write nothing, or nothing a rerun doesn't
+            // already recover from, so cutting them short is safe.
+            return true;
+        }
+        self.quit_when_stopped.set(true);
+        self.pause();
+        false
+    }
+
+    fn tick(&self) {
+        let now = Instant::now();
+        self.update(|t| t.tick(now, &self.counters));
+    }
+
+    fn on_update(&self, u: Update) {
+        if let Update::Unlocked(p) = &u
+            && let Some(r) = self.request.borrow_mut().as_mut()
+        {
+            r.set_password(p.clone());
+        }
+        // One last read so a pause shows exactly where it stopped.
+        self.tick();
+        self.update(|t| t.apply(u));
+        if !self.running() {
+            if self.next_in_queue() {
+                return;
+            }
+            self.timer.stop();
+            if self.quit_when_stopped.get() {
+                if self.queue.borrow().is_empty() {
+                    let _ = slint::quit_event_loop();
+                } else {
+                    // Keep the stopped run on screen so the archives that
+                    // never started are named; closing again quits.
+                    self.quit_when_stopped.set(false);
+                }
+            } else if self.task.borrow().as_ref().is_some_and(Task::extracted)
+                && let Some(f) = self.when_extracted.borrow().as_ref()
+            {
+                f();
+            }
+        }
+    }
+
+    fn update(&self, f: impl FnOnce(&mut Task)) {
+        let mut task = self.task.borrow_mut();
+        if let Some(t) = task.as_mut() {
+            f(t);
+            t.queue = self.step(t);
+            (self.show)(t);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clearing_the_queue_forgets_the_rest() {
+        let runner = Runner::install(|_| {});
+        runner.queue.borrow_mut().push_back((
+            Task::test("a.zip"),
+            Request::Test {
+                archive: "game.zip".into(),
+                password: None,
+            },
+        ));
+        runner.place.set((2, 3));
+        runner.clear_queue();
+        assert!(runner.queue.borrow().is_empty());
+        assert_eq!(runner.place.get(), (1, 1));
+    }
+
+    #[test]
+    fn a_stopped_queue_names_the_archives_left() {
+        let runner = Runner::install(|_| {});
+        runner.place.set((1, 2));
+        runner.queue.borrow_mut().push_back((
+            Task::test("b.zip"),
+            Request::Test {
+                archive: "b.zip".into(),
+                password: None,
+            },
+        ));
+        let mut task = Task::test("a.zip");
+        task.view.phase = crate::Phase::Paused;
+        match runner.step(&task) {
+            Queue::Waiting { rest, .. } => assert_eq!(rest, ["b.zip"]),
+            other => panic!("a stopped queue is waiting, not {other:?}"),
+        }
+    }
+}

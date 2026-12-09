@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://static.cloudflareinsights.com https://cloud.umami.is; connect-src https://cloudflareinsights.com https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.dev; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>ZipAgent: extract archives without double the disk space</title>
+<meta name="description" content="ZipAgent is a free, open-source extractor for ZIP, 7z, RAR and tar that works in place, so it needs free space for the files only, not the archive too.">
+<link rel="canonical" href="https://zipagent.dev/">
+<link rel="alternate" hreflang="en" href="https://zipagent.dev/">
+<link rel="alternate" hreflang="zh-Hans" href="https://zipagent.dev/zh.html">
+<link rel="alternate" hreflang="x-default" href="https://zipagent.dev/">
+<link rel="me" href="https://github.com/manan-khanna">
+<link rel="me" href="https://x.com/manan-khanna_the1">
+<meta property="og:url" content="https://zipagent.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ZipAgent">
+<meta property="og:title" content="ZipAgent: extract archives without double the disk space">
+<meta property="og:description" content="A free, open-source archive extractor for Windows, macOS and Linux that extracts in place, so it needs free space for the files only.">
+<meta property="og:image" content="https://zipagent.dev/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ZipAgent: extract huge archives without double the disk space.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="text/plain" href="llms.txt" title="ZipAgent for language models">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"WebSite","@id":"https://zipagent.dev/#website","name":"ZipAgent","alternateName":"zipagent.dev","url":"https://zipagent.dev/","inLanguage":"en"},
+{"@type":"SoftwareApplication","@id":"https://zipagent.dev/#software","name":"ZipAgent","alternateName":"zipagent","description":"A free, open-source archive extractor that extracts ZIP, 7z, RAR, tar and split archives in place, so it needs free space for the extracted files only, not for the files and the archive together.","applicationCategory":"UtilitiesApplication","applicationSubCategory":"Archive extractor","operatingSystem":"Windows 10, Windows 11, macOS, Linux","softwareVersion":"0.1.14","url":"https://zipagent.dev/","downloadUrl":"https://github.com/manan-khanna/zipagent/releases/latest","installUrl":"https://zipagent.dev/#download","license":["https://github.com/manan-khanna/zipagent/blob/main/LICENSE-MIT","https://github.com/manan-khanna/zipagent/blob/main/LICENSE-APACHE"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://zipagent.dev/img/og.png","screenshot":"https://zipagent.dev/img/app-light.png","author":{"@type":"Person","@id":"https://zipagent.dev/#author","name":"Manan","url":"https://manan-khanna.dev","sameAs":["https://github.com/manan-khanna","https://x.com/manan-khanna_the1"]},"codeRepository":"https://github.com/manan-khanna/zipagent","sameAs":["https://github.com/manan-khanna/zipagent","https://crates.io/crates/zipagent"]},
+{"@type":"FAQPage","@id":"https://zipagent.dev/#faq","mainEntity":[
+{"@type":"Question","name":"Is ZipAgent safe?","acceptedAnswer":{"@type":"Answer","text":"ZipAgent checks that the extraction fits before it changes anything. A file is written and flushed to disk before the part of the archive holding it is cut off, so a crash leaves each file either extracted or still in the archive. Every file's CRC-32 is checked, and a damaged file stops the run. It is open source and makes no network connections. The Mac app is signed with a Developer ID and notarized by Apple, and every download has a SHA-256 checksum and signed build provenance. To check a download is genuine, see Verify your download."}},
+{"@type":"Question","name":"Does ZipAgent need internet access?","acceptedAnswer":{"@type":"Answer","text":"No. ZipAgent has no networking code and no networking library, no telemetry and no accounts, and it never checks for updates itself. It reads the archive on your disk and writes the files next to it. Its CI fails if an HTTP, TLS or socket library enters the dependencies. The desktop app's two links, to the source code and to the latest release under Help, Check for updates, open in your web browser. To extract an archive straight from a URL, ZipAgent Link is a separate open-source tool that checks whether it fits before downloading, resumes the download and then extracts it in place with ZipAgent's engine; ZipAgent itself stays offline."}},
+{"@type":"Question","name":"Can AI agents use ZipAgent?","acceptedAnswer":{"@type":"Answer","text":"Yes. ZipAgent has an agent skill for Claude Code and other agents that read the Agent Skills format. In Claude Code, install it with /plugin install zipagent --marketplace manan-khanna/zipagent. When an archive won't fit, or unzip or tar fail with No space left on device, the agent runs zipagent check first, keeps the archive when there is room, and asks you before extracting in place, since that removes the archive."}},
+{"@type":"Question","name":"Which archive formats does ZipAgent extract?","acceptedAnswer":{"@type":"Answer","text":"ZipAgent extracts ZIP (including ZIP64 and self-extracting .exe files), 7z, RAR 5 and RAR 4, plain tar, .tar.gz and .tgz, .tar.bz2, .tbz2 and .tbz, .tar.xz and .txz, .tar.zst and .tzst, split .001 archives of ZIP or 7z, native split ZIPs (.z01, ..., .zip), and RAR volume sets. It opens password-protected ZIP, 7z and RAR archives. A solid RAR is extracted only while keeping the archive, and so is a .tar.zst made as a single frame, which is what the zstd command writes by default."}},
+{"@type":"Question","name":"How much free space does ZipAgent need?","acceptedAnswer":{"@type":"Answer","text":"At its peak the drive holds about the extracted files, plus the largest part ZipAgent can free at once: one file for ZIP, tar and RAR, one solid block for 7z. A 180 GB archive that unpacks to 200 GB takes a little over 200 GB of the drive, not 380 GB. The archive's 180 GB are already in use, so the free space needed is about 20 GB plus that largest part, and ZipAgent keeps 2 GB free by default. zipagent check shows the exact figure and changes nothing. To see the free space an archive needs in your browser, without installing anything, pick it on the page How much space do I need to extract this? at zipagent.dev/space.html."}},
+{"@type":"Question","name":"What happens if ZipAgent crashes or is stopped?","acceptedAnswer":{"@type":"Answer","text":"ZipAgent saves its progress in small files next to the archive. After a crash, a power cut or Ctrl+C, open the same archive in the app or run the same command again, and it continues where it stopped. To give up instead, zipagent restore turns what is left into a normal archive holding the files not yet extracted."}},
+{"@type":"Question","name":"Does ZipAgent work on FAT32 and exFAT drives?","acceptedAnswer":{"@type":"Answer","text":"Yes. ZIP, 7z, tar and RAR archives are freed by shortening the archive file, which works on every filesystem, including FAT32 and exFAT USB drives. A compressed tar (.tar.gz, .tar.bz2, .tar.xz or .tar.zst) frees space as it goes only where the filesystem can free part of a file, such as NTFS, APFS, ext4, XFS and btrfs. On FAT32 and exFAT it still extracts, but needs room for the archive and the files at once."}}
+]}
+]}
+</script>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=7">
+</head>
+<body>
+<div class="page">
+<aside class="side">
+<a class="brand" href="./"><img src="favicon.svg" alt="" width="48" height="48"><span>ZipAgent</span></a>
+<nav aria-label="On this page">
+<ul>
+<li><a href="#download">Download</a></li>
+<li><a href="#features">What it does</a></li>
+<li><a href="#results">Results</a></li>
+<li><a href="#limits">Limits</a></li>
+<li><a href="#faq">Questions</a></li>
+<li><a href="verify.html">Verify a download</a></li>
+<li><a href="https://github.com/manan-khanna/zipagent/blob/main/docs/how-it-works.md">How it works</a></li>
+<li><a href="https://github.com/manan-khanna/zipagent">Source code</a></li>
+<li><a href="https://github.com/manan-khanna/zipagent/issues">Report a bug</a></li>
+</ul>
+<p class="label">Guides</p>
+<ul>
+<li><a href="space.html">How much space do I need?</a></li>
+<li><a href="not-enough-space-to-extract.html">Not enough space to extract</a></li>
+<li><a href="winrar-not-enough-space.html">WinRAR space errors</a></li>
+<li><a href="7zip-not-enough-space.html">7-Zip space errors</a></li>
+</ul>
+<p class="label">Language</p>
+<ul>
+<li><a href="zh.html" lang="zh-Hans" hreflang="zh-Hans">中文</a></li>
+</ul>
+</nav>
+</aside>
+
+<div class="content">
+<header class="top">
+<div>
+<h1>ZipAgent</h1>
+<p class="lead">Extract huge archives without needing double the disk space.</p>
+</div>
+<div class="links">
+<a class="gh" href="https://github.com/manan-khanna/zipagent"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Star on GitHub</span></a>
+<a class="gh" href="sponsor.html"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="#bf3989" d="M7.655 14.916v-.001h-.002l-.006-.003-.018-.01a22.066 22.066 0 0 1-3.744-2.584C2.045 10.731 0 8.35 0 5.5 0 2.836 2.086 1 4.25 1 5.797 1 7.153 1.802 8 3.02 8.847 1.802 10.203 1 11.75 1 13.914 1 16 2.836 16 5.5c0 2.85-2.044 5.231-3.886 6.818a22.094 22.094 0 0 1-3.433 2.414 7.152 7.152 0 0 1-.31.17l-.018.01-.008.004a.75.75 0 0 1-.69 0Z"/></svg><span>Sponsor</span></a>
+<a class="gh" href="https://buymeacoffee.com/manan-khanna"><span>Buy me a coffee</span></a>
+<a class="gh" href="zh.html" lang="zh-Hans" hreflang="zh-Hans"><span>中文</span></a>
+<input type="checkbox" id="theme" class="theme-switch">
+<label for="theme" class="theme-toggle gh" title="Switch theme"><span class="sr">Switch theme</span></label>
+</div>
+</header>
+<main>
+<p>ZipAgent is a free, open-source archive extractor for Windows, macOS and Linux that extracts ZIP, 7z, RAR and tar archives in place. It removes each part of the archive once the files in it are safely on disk, so it needs free space for the extracted files only, not for the files and the archive together. It comes as a desktop app and a command line tool.</p>
+<p>A 180 GB archive that unpacks to 200 GB needs 380 GB of disk with WinRAR, 7-Zip or <code>unzip</code>, because the archive and the extracted files have to exist at the same time. ZipAgent needs a little over 200 GB: it extracts from the end of the archive and cuts each finished part off the archive file, so the space comes back as it goes.</p>
+<img class="shot" src="img/how.webp" width="960" height="540" alt="An animation: ZipAgent extracts the last part of the archive into the folder, then cuts that part off the archive, so the disk never holds the archive and all the files at once.">
+
+<section aria-labelledby="download">
+<h2 id="download">Download</h2>
+<p class="gets">
+<a class="get" href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64-setup.exe">Windows</a>
+<a class="get" href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-aarch64.dmg">macOS</a>
+<a class="get" href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.AppImage">Linux</a>
+</p>
+<p class="note">Windows 10 and 11, 64-bit. The macOS download is for Macs with Apple Silicon (M1 and later); for an older Intel Mac, get the <a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.dmg">Intel version</a>. The Linux download is an AppImage that runs on most distributions; <a href="#all-downloads">.deb and .rpm packages</a> are below.</p>
+
+<h3>How to use it</h3>
+<ol>
+<li>Install it. The Windows downloads are not code-signed yet, so Windows may show "Windows protected your PC": choose More info, then Run anyway. On a Mac the app is signed and notarized, so at most macOS asks once whether to open it.</li>
+<li>Right-click the archive, choose ZipAgent, then Extract here. On Windows 11 the menu is under Show more options. On a Mac, turn on Show in the Finder context menu in Settings, Integration once, then right-click an archive in Finder, choose Quick Actions, Customise…, and tick the ZipAgent actions; after that they are under Quick Actions.</li>
+<li>Or open the ZipAgent app, open the archive or drag it onto the window, and choose Extract.</li>
+</ol>
+<p>ZipAgent shows whether the files will fit before it changes anything. The archive is used up as the files come out, so when it finishes, only the extracted files are left.</p>
+<picture>
+<source srcset="img/app-dark.png" media="(prefers-color-scheme: dark)">
+<img class="shot" src="img/app-light.png" width="980" height="660" alt="The ZipAgent window with an archive open: the list of files on the left, and on the right the disk space it needs, compared with a standard extraction.">
+</picture>
+
+<h3 id="all-downloads">All downloads</h3>
+<table class="stack">
+<caption>Command line</caption>
+<thead>
+<tr><th scope="col">Platform</th><th scope="col">File</th><th scope="col">Type</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Windows x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent-x86_64-windows.zip">zipagent-x86_64-windows.zip</a></td><td data-label="Type">zip</td></tr>
+<tr><th scope="row">macOS Apple Silicon</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent-aarch64-macos.tar.gz">zipagent-aarch64-macos.tar.gz</a></td><td data-label="Type">tar.gz</td></tr>
+<tr><th scope="row">macOS Intel</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent-x86_64-macos.tar.gz">zipagent-x86_64-macos.tar.gz</a></td><td data-label="Type">tar.gz</td></tr>
+<tr><th scope="row">Linux x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent-x86_64-linux.tar.gz">zipagent-x86_64-linux.tar.gz</a></td><td data-label="Type">tar.gz</td></tr>
+<tr><th scope="row">Linux ARM64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent-aarch64-linux.tar.gz">zipagent-aarch64-linux.tar.gz</a></td><td data-label="Type">tar.gz</td></tr>
+</tbody>
+</table>
+
+<table class="stack">
+<caption>Desktop app</caption>
+<thead>
+<tr><th scope="col">Platform</th><th scope="col">File</th><th scope="col">Type</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Windows x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64-setup.exe">ZipAgent-x64-setup.exe</a></td><td data-label="Type">Installer</td></tr>
+<tr><th scope="row">Windows x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64.msi">ZipAgent-x64.msi</a></td><td data-label="Type">MSI installer</td></tr>
+<tr><th scope="row">Windows x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x64-portable.zip">ZipAgent-x64-portable.zip</a></td><td data-label="Type">Portable zip</td></tr>
+<tr><th scope="row">macOS Apple Silicon</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-aarch64.dmg">ZipAgent-aarch64.dmg</a></td><td data-label="Type">Disk image</td></tr>
+<tr><th scope="row">macOS Intel</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.dmg">ZipAgent-x86_64.dmg</a></td><td data-label="Type">Disk image</td></tr>
+<tr><th scope="row">Linux x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent_amd64.deb">zipagent_amd64.deb</a></td><td data-label="Type">deb package</td></tr>
+<tr><th scope="row">Linux ARM64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent_arm64.deb">zipagent_arm64.deb</a></td><td data-label="Type">deb package</td></tr>
+<tr><th scope="row">Linux x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/zipagent-x86_64.rpm">zipagent-x86_64.rpm</a></td><td data-label="Type">rpm package</td></tr>
+<tr><th scope="row">Linux x64</th><td data-label="File"><a href="https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.AppImage">ZipAgent-x86_64.AppImage</a></td><td data-label="Type">AppImage</td></tr>
+</tbody>
+</table>
+<p class="note">The MSI installs the same app as the setup, for deployment tools; install one or the other. The portable zip holds the same app and command line tool: unzip it anywhere and run <code>zipagent-gui.exe</code>. From 0.1.12 the macOS app, the dmg and the command line tool are signed with a Developer ID and notarized by Apple; they need macOS 11 or later. The first update from an earlier build may ask once more for access to protected folders, because the signature changed. The Windows downloads are not code-signed yet; they will be signed through the SignPath Foundation, as the <a href="code-signing.html">code signing policy</a> describes. On Windows choose More info, then Run anyway.</p>
+<p>ZipAgent does not use the network. To check that a download is genuine, compare its SHA-256 checksum or verify its signed build provenance: <a href="verify.html">Verify your download</a>.</p>
+
+<p>Or install from a terminal. Linux and macOS:</p>
+<pre><code>curl -fsSL https://raw.githubusercontent.com/manan-khanna/zipagent/main/install.sh | sh</code></pre>
+<p>Windows, in PowerShell:</p>
+<pre><code>irm https://raw.githubusercontent.com/manan-khanna/zipagent/main/install.ps1 | iex</code></pre>
+<p>Or, with Rust installed: <code>cargo binstall zipagent</code> downloads the release build, and <code>cargo install zipagent</code> builds it from source. The command line tool is also on PyPI (<code>pipx install zipagent</code>, with RAR support, on Linux, macOS and Windows x64) and in a Nix flake (<code>nix run github:manan-khanna/zipagent</code>).</p>
+<p>Then run <code>zipagent check game.zip</code> to see whether it fits, and <code>zipagent extract game.zip</code> to extract it. <code>hz</code> works as a short name, and <code>man zipagent</code> has the full manual.</p>
+<p><a href="https://github.com/manan-khanna/zipagent/releases">All releases</a></p>
+</section>
+
+<section aria-labelledby="features">
+<h2 id="features">What it does</h2>
+<ul>
+<li>Extracts ZIP (including ZIP64 and self-extracting <code>.exe</code> files), 7z, plain tar, <code>.tar.gz</code>, <code>.tgz</code>, <code>.tar.bz2</code>, <code>.tbz2</code>, <code>.tbz</code>, <code>.tar.xz</code>, <code>.txz</code>, <code>.tar.zst</code> and <code>.tzst</code>, and split archives: <code>.001</code>, <code>.002</code>, ... sets of ZIP or 7z, and native split ZIPs (<code>.z01</code>, ..., <code>.zip</code>), each part deleted once everything in it is out.</li>
+<li>Extracts RAR 5 and RAR 4, single files and volume sets (<code>.part1.rar</code>, ... or <code>.rar</code>, <code>.r00</code>, ...), freeing the archive file by file and deleting each volume once it is empty, including archives made with "Encrypt file names". A solid RAR can only be extracted while keeping the archive. RAR support is in the downloads from this site and the releases page, not in <code>cargo install zipagent</code>.</li>
+<li>A compressed tar (<code>.tar.gz</code>, <code>.tar.bz2</code>, <code>.tar.xz</code> or <code>.tar.zst</code>) is read once from start to end before anything changes, so a damaged one is refused untouched. It then gives its space back as it extracts on NTFS (Windows), APFS (macOS), ext4, XFS, btrfs and other filesystems that can free part of a file. On FAT32 and exFAT it still extracts and resumes, but needs room for the archive and the files at once.</li>
+<li>Checks that the extraction will fit before it changes anything.</li>
+<li>Shows what is inside as a folder tree in the app, with folder sizes, before anything changes.</li>
+<li>The desktop app is in English, Spanish, Hindi, Russian, Simplified Chinese, Swedish and Turkish. It follows the system language, and Language in Settings picks another.</li>
+<li>Every option of the desktop app is in one Settings window, opened from the File menu, the gear at the top right of the window, or Ctrl+, (Command+, on a Mac). It holds the language and appearance, what happens after extracting, whether the archive is removed, the reserved space, the default destination, what to do when a file already exists, and the right-click menu.</li>
+<li>Can also extract normally and keep the archive, when there is room for both: <code>--keep-archive</code>, an option in the app, or Extract here (keep archive) in the right-click menu. If keeping it does not fit, it says how much extracting in place needs instead.</li>
+<li>Extracts several archives one after another, checking the space for each just before it starts. The first one that does not complete stops the run, with a list of what was extracted and what was not.</li>
+<li>With <code>zipagent extract --nested</code>, also extracts the archives found among the files it wrote, one level deep, each into a folder next to it. A file counts as an archive only when both its extension and its contents say so, so a <code>.jar</code> or a <code>.docx</code> is left alone. It lists them and asks once before extracting them; <code>--yes</code> skips the question. In the desktop app, the screen shown when an extraction finishes offers the same.</li>
+<li><code>zipagent list --json</code> and <code>zipagent check --json</code> print one JSON document for scripts: each archive's entries, or its disk-space plan, with sizes in bytes and times in UTC.</li>
+<li>Extracts only what you choose: pick files or folders in the app's contents list with Ctrl or Command-click, Shift-click or Space and choose Extract selected, or use <code>zipagent extract game.zip --only game/saves</code>. The archive is always kept for a partial extraction.</li>
+<li>On Windows and macOS, files and folders can also be dragged from the contents list into a folder in Explorer or the Finder, and only those are extracted there; the archive is kept. On Windows up to 1 GB can be dragged at once; for more, use Extract selected. Linux has no drag out yet.</li>
+<li>Keeps 2 GB of free space by default, so the disk never fills to zero. Change it with <code>--keep-free</code>, or Reserved space in the app's settings.</li>
+<li>Can be stopped with Ctrl+C, or crash, at any moment. Run the same command again and it picks up where it left off.</li>
+<li>Checks each file's CRC-32 as it extracts. A damaged file stops the run, and it stays in the archive.</li>
+<li>Checks every volume against an <code>.sfv</code> file named after the archive, when one is next to it, before anything changes.</li>
+<li>Never overwrites a file that is already there, so "extract here" is safe.</li>
+<li>Opens password-protected ZIP, 7z and RAR archives. It checks the password before anything is deleted, and never saves it.</li>
+<li>Works on any filesystem that can shrink a file: ext4, btrfs, XFS, NTFS, APFS, and exFAT and FAT32 USB drives.</li>
+<li>Also goes the other way: <code>zipagent pack folder -o folder.zip --keep-source</code> packs a folder into a new ZIP that ZipAgent, 7-Zip and <code>unzip</code> open, and that ZipAgent later extracts in place. The folder is kept unchanged for now; removing each file once it is safely in the archive is planned.</li>
+</ul>
+</section>
+
+<section aria-labelledby="results">
+<h2 id="results">Measured results</h2>
+<p>The same 200 MB of game data (21 files), packed by the real tools, extracted on a 220 MiB disk with about 50 MB free:</p>
+<table class="stack">
+<thead>
+<tr><th scope="col">Archive</th><th scope="col"><code>unzip</code> / <span class="nw">7-Zip</span></th><th scope="col">ZipAgent</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">ZIP, 180 MB</th><td data-label="unzip / 7-Zip"><code>unzip</code> ran out of space at file 6 of 21</td><td data-label="ZipAgent">Finished, every file byte-identical</td></tr>
+<tr><th scope="row">7z from <span class="nw">7-Zip</span> 25.01, <code>-ms=20m</code> (10 solid blocks)</th><td data-label="unzip / 7-Zip">Needs 380 MB</td><td data-label="ZipAgent">Finished in 0.64 s, every file byte-identical</td></tr>
+<tr><th scope="row">7z split into 5 volumes of 40 MB</th><td data-label="unzip / 7-Zip">Needs 380 MB</td><td data-label="ZipAgent">Finished; volumes deleted one at a time, peak 210 MB used</td></tr>
+<tr><th scope="row">tar from GNU tar, 200 MB</th><td data-label="unzip / 7-Zip">Needs 400 MB</td><td data-label="ZipAgent">Finished in 0.12 s, every file byte-identical</td></tr>
+<tr><th scope="row">7z from <span class="nw">7-Zip</span> with default settings (1 solid block)</th><td data-label="unzip / 7-Zip">Needs 380 MB</td><td data-label="ZipAgent">Refused before touching anything: one solid block can't be freed until all of it is out, so it needs 200 MB free</td></tr>
+</tbody>
+</table>
+<p>ZIP extraction of the same data took 0.25 to 0.35 s, against 1.48 to 1.50 s for <code>unzip</code> 6.00, including an fsync <code>unzip</code> skips. For crash safety, the process was killed at both unsafe moments of a batch at many points of each format's run; every resume finished with identical output.</p>
+<p class="note">Measured on Fedora 43, Intel Core i7-14700HX, SK Hynix NVMe SSD, warm page cache; the disk-space runs used a 220 MiB tmpfs to stand in for a full laptop disk, the speed runs ext4. Speed comes from decompressing files in parallel, so an archive holding one giant file extracts at the speed of a single core.</p>
+</section>
+
+<section aria-labelledby="limits">
+<h2 id="limits">Limits</h2>
+<ul>
+<li>A 7z made with 7-Zip's default settings can be one solid block. ZipAgent can only free it once all of it is out, so it needs free space for the whole block. <code>zipagent check</code> tells you before anything changes.</li>
+<li>A <code>.tar.zst</code> made as a single frame, which is what the <code>zstd</code> command writes even with <code>-T0</code>, or one whose frames carry no checksum, is extracted only while keeping the archive: <code>--keep-archive</code>, or in the app, Remove the archive during extraction turned off. One made by <code>pzstd</code>, in the seekable format or by concatenating files holds several frames and gives its space back as it extracts.</li>
+<li>A <code>.tar.xz</code> made as a single block (what <code>xz -T1</code> writes), or without integrity checks, is extracted only while keeping the archive.</li>
+<li>A solid RAR decodes front to back in one pass, so it can't be freed as it goes; it is extracted only while keeping the archive. RAR archives with links are refused before extraction, and one with encrypted file names cannot be restored after a partial extraction, only completed.</li>
+<li>The archive is used up as it extracts. If the download itself is damaged, the files before the damage come out and the archive is partly gone. Use <code>--verify-first</code> when you can't download it again.</li>
+</ul>
+</section>
+
+<section aria-labelledby="faq">
+<h2 id="faq">Questions</h2>
+<h3>Is ZipAgent safe?</h3>
+<p>ZipAgent checks that the extraction fits before it changes anything. A file is written and flushed to disk before the part of the archive holding it is cut off, so a crash leaves each file either extracted or still in the archive. Every file's CRC-32 is checked, and a damaged file stops the run. It is open source and makes no network connections. The Mac app is signed with a Developer ID and notarized by Apple, and every download has a SHA-256 checksum and signed build provenance. To check a download is genuine, see <a href="verify.html">Verify your download</a>.</p>
+<h3>Does ZipAgent need internet access?</h3>
+<p>No. ZipAgent has no networking code and no networking library, no telemetry and no accounts, and it never checks for updates itself. It reads the archive on your disk and writes the files next to it. Its CI fails if an HTTP, TLS or socket library enters the dependencies. The desktop app's two links, to the source code and to the latest release under Help, Check for updates, open in your web browser. To extract an archive straight from a URL, <a href="https://github.com/manan-khanna/zipagent-link">ZipAgent Link</a> is a separate open-source tool that checks whether it fits before downloading, resumes the download and then extracts it in place with ZipAgent's engine; ZipAgent itself stays offline.</p>
+<h3>Can AI agents use ZipAgent?</h3>
+<p>Yes. ZipAgent has an <a href="https://github.com/manan-khanna/zipagent/blob/main/skills/zipagent/SKILL.md">agent skill</a> for Claude Code and other agents that read the Agent Skills format. In Claude Code, install it with <code>/plugin install zipagent --marketplace manan-khanna/zipagent</code>. When an archive won't fit, or <code>unzip</code> or <code>tar</code> fail with "No space left on device", the agent runs <code>zipagent check</code> first, keeps the archive when there is room, and asks you before extracting in place, since that removes the archive.</p>
+<h3>Which archive formats does ZipAgent extract?</h3>
+<p>ZipAgent extracts ZIP (including ZIP64 and self-extracting <code>.exe</code> files), 7z, RAR 5 and RAR 4, plain tar, <code>.tar.gz</code> and <code>.tgz</code>, <code>.tar.bz2</code>, <code>.tbz2</code> and <code>.tbz</code>, <code>.tar.xz</code> and <code>.txz</code>, <code>.tar.zst</code> and <code>.tzst</code>, split <code>.001</code> archives of ZIP or 7z, native split ZIPs (<code>.z01</code>, ..., <code>.zip</code>), and RAR volume sets. It opens password-protected ZIP, 7z and RAR archives. A solid RAR is extracted only while keeping the archive, and so is a <code>.tar.zst</code> made as a single frame, which is what the <code>zstd</code> command writes by default.</p>
+<h3>How much free space does ZipAgent need?</h3>
+<p>At its peak the drive holds about the extracted files, plus the largest part ZipAgent can free at once: one file for ZIP, tar and RAR, one solid block for 7z. A 180 GB archive that unpacks to 200 GB takes a little over 200 GB of the drive, not 380 GB. The archive's 180 GB are already in use, so the free space needed is about 20 GB plus that largest part, and ZipAgent keeps 2 GB free by default. <code>zipagent check</code> shows the exact figure and changes nothing. To see the free space an archive needs in your browser, without installing anything, pick it on <a href="space.html">How much space do I need to extract this?</a></p>
+<h3>What happens if ZipAgent crashes or is stopped?</h3>
+<p>ZipAgent saves its progress in small files next to the archive. After a crash, a power cut or Ctrl+C, open the same archive in the app or run the same command again, and it continues where it stopped. To give up instead, <code>zipagent restore</code> turns what is left into a normal archive holding the files not yet extracted.</p>
+<h3>Does ZipAgent work on FAT32 and exFAT drives?</h3>
+<p>Yes. ZIP, 7z, tar and RAR archives are freed by shortening the archive file, which works on every filesystem, including FAT32 and exFAT USB drives. A compressed tar (<code>.tar.gz</code>, <code>.tar.bz2</code>, <code>.tar.xz</code> or <code>.tar.zst</code>) frees space as it goes only where the filesystem can free part of a file, such as NTFS, APFS, ext4, XFS and btrfs. On FAT32 and exFAT it still extracts, but needs room for the archive and the files at once.</p>
+</section>
+
+<section aria-labelledby="guides">
+<h2 id="guides">Guides</h2>
+<ul>
+<li><a href="space.html">How much space do I need to extract this?</a>: pick an archive and see the space each way of extracting it needs. It reads only the headers, in your browser.</li>
+<li><a href="not-enough-space-to-extract.html">Not enough disk space to extract a ZIP, RAR or 7z</a>: why it happens and each fix, with a measured test.</li>
+<li><a href="winrar-not-enough-space.html">WinRAR says not enough space on disk when there is</a>: the temporary folder, FAT32 and other causes.</li>
+<li><a href="7zip-not-enough-space.html">7-Zip says there is not enough space on the disk</a>: drag and drop, FAT32, and archives that don't fit.</li>
+</ul>
+</section>
+</main>
+
+<footer>
+<p>ZipAgent is licensed under <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-MIT">MIT</a> OR <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-APACHE">Apache-2.0</a>. The downloads decode RAR with UnRAR, under its own <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-UNRAR">license</a>. <a href="https://github.com/manan-khanna/zipagent">Source on GitHub</a>. <a href="verify.html">Verify your download</a>. <a href="code-signing.html">Code signing policy</a>. <a href="https://github.com/manan-khanna/zipagent/issues">Report a bug</a>.</p>
+<p>Made by <a href="https://manan-khanna.dev">Manan</a> (<a href="https://x.com/manan-khanna_the1">@manan-khanna_the1</a>).</p>
+<p>ZipAgent is only distributed from <a href="https://github.com/manan-khanna/zipagent/releases">github.com/manan-khanna/zipagent</a> and this site. Other sites using the name, such as zipagent.com, are not affiliated with this project.</p>
+</footer>
+</div>
+</div>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "65b9369f91c942498d33c347e9710538"}'></script>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="dfefc9c5-aa3b-42fa-9074-391ccd0b23af"></script>
+</body>
+</html>

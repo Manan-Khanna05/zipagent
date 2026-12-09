@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Chocolatey package: installs ZipAgent-x64-setup.exe from the GitHub
+     release, checked against its SHA-256. See README.md in this folder. -->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>zipagent</id>
+    <version>0.1.14</version>
+    <packageSourceUrl>https://github.com/manan-khanna/zipagent/tree/main/packaging/chocolatey</packageSourceUrl>
+    <owners>manan-khanna</owners>
+    <title>ZipAgent</title>
+    <authors>Manan</authors>
+    <projectUrl>https://zipagent.dev</projectUrl>
+    <iconUrl>https://cdn.jsdelivr.net/gh/manan-khanna/zipagent@v0.1.14/assets/icon/png/zipagent-256.png</iconUrl>
+    <copyright>Copyright (c) 2026 Manan</copyright>
+    <licenseUrl>https://github.com/manan-khanna/zipagent#license</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <projectSourceUrl>https://github.com/manan-khanna/zipagent</projectSourceUrl>
+    <docsUrl>https://github.com/manan-khanna/zipagent#usage</docsUrl>
+    <bugTrackerUrl>https://github.com/manan-khanna/zipagent/issues</bugTrackerUrl>
+    <tags>zipagent zip 7z tar rar extract unzip archive split-archive disk-space foss cli</tags>
+    <summary>Extract huge archives in place, without needing room for both the archive and its contents.</summary>
+    <description><![CDATA[A 180 GB archive that unpacks to 200 GB normally needs 380 GB of free disk, because the archive and everything extracted from it have to exist at the same time. ZipAgent needs a little over 200 GB: it extracts the archive from the end and cuts each finished part off the archive as it goes, so the space the archive gives back is reused for the next files.
+
+## Features
+
+- Checks that the extraction fits before it changes anything
+- Keeps a margin of free space the whole way through
+- Can be stopped or crash at any moment and continues where it left off
+- Reads ZIP, 7z, tar, tar.gz, tar.xz, RAR and split archives
+- Can extract and keep the archive, like any other extractor
+
+The archive is gone when an in-place extraction finishes. For an archive that cannot be downloaded again, ZipAgent can verify every file first.
+
+## What this package installs
+
+This package runs `ZipAgent-x64-setup.exe` from the GitHub release. It installs the desktop app and the `zipagent` command (also as `hz`) for the user who runs Chocolatey, in `%LOCALAPPDATA%\Programs\ZipAgent`; the setup itself needs no administrator rights. It adds the folder to that user's PATH, a Start menu entry, ZipAgent under "Open with" for archive files, and the Explorer right-click menu.
+
+Because the setup installs per user, run Chocolatey from your own account (an elevated prompt of the same account is fine). Installed from another account, such as SYSTEM, ZipAgent goes into that account's profile.
+
+Open a new terminal after installing for `zipagent` to be on PATH, or run `refreshenv`.
+
+## Antivirus warnings
+
+The setup is not code-signed yet, and some antivirus engines that score files by machine learning or behaviour flag new, unsigned programs. That is why a few of the engines on VirusTotal report the setup and why Chocolatey's package scanner flags this package. Microsoft Defender reports the setup clean. ZipAgent has no networking code and sends nothing. ZipAgent has applied to the SignPath Foundation for Windows code signing: [code signing policy](https://zipagent.dev/code-signing.html).
+
+Chocolatey checks the setup against the SHA-256 in this package before running it. To check the file yourself, compare it with the `.sha256` file published next to it in the GitHub release, or verify its build provenance, which shows that the project's release workflow built it from the tagged source:
+
+    gh attestation verify ZipAgent-x64-setup.exe --repo manan-khanna/zipagent
+
+[Verify your download](https://zipagent.dev/verify.html) has the steps, the checksum of every release file and a link to each file's current VirusTotal report.
+
+RAR archives are decoded by UnRAR, under its own license: https://github.com/manan-khanna/zipagent/blob/main/LICENSE-UNRAR
+]]></description>
+    <releaseNotes>https://github.com/manan-khanna/zipagent/releases/tag/v0.1.14</releaseNotes>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

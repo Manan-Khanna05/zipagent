@@ -1,0 +1,149 @@
+use std::path::{Path, PathBuf};
+
+/// The settings switch, named after this system's file manager.
+pub const SHELL_MENU_NAME: super::ShellMenuName = super::ShellMenuName::Files;
+
+/// The file managers zipagent-shell knows (Dolphin, GNOME Files, Nemo, Thunar).
+pub const SHELL_MENU: bool = true;
+
+/// The menu bar is drawn inside the window here, so the content gets an
+/// edge under it.
+pub const IN_WINDOW_MENU: bool = true;
+
+/// Let Slint pick its default renderer (FemtoVG) when SLINT_BACKEND is unset.
+pub const DEFAULT_RENDERER: Option<&str> = None;
+
+/// Help > Check for updates opens the new AppImage when the app runs from
+/// one, since replacing that file is the update. A deb or rpm install
+/// depends on the distribution, and no AppImage is published for Arm, so
+/// those open the release page. The app itself never connects to the
+/// network.
+pub fn update_url() -> String {
+    update_url_for(appimage().is_some(), cfg!(target_arch = "x86_64"))
+}
+
+/// The AppImage file this app runs from, if it runs from one. Inside an
+/// AppImage the executable sits in a mount that disappears when the app
+/// exits, so the right-click menu entries run this file instead.
+pub fn appimage() -> Option<PathBuf> {
+    let var = |name: &str| {
+        std::env::var_os(name)
+            .filter(|v| !v.is_empty())
+            .and_then(|v| std::fs::canonicalize(v).ok())
+    };
+    let exe = std::env::current_exe().and_then(std::fs::canonicalize).ok();
+    let appimage = var("APPIMAGE")?;
+    runs_from_appimage(Some(&appimage), var("APPDIR").as_deref(), exe.as_deref())
+        .then_some(appimage)
+}
+
+/// A deb or rpm install started from a launcher that is itself an AppImage
+/// inherits that launcher's `$APPIMAGE` and `$APPDIR`, so the variables
+/// alone don't say this app is one. It is when the running executable is
+/// the AppImage or sits inside the folder it was mounted or extracted to.
+fn runs_from_appimage(appimage: Option<&Path>, appdir: Option<&Path>, exe: Option<&Path>) -> bool {
+    let (Some(appimage), Some(exe)) = (appimage, exe) else {
+        return false;
+    };
+    exe == appimage || appdir.is_some_and(|dir| exe.starts_with(dir))
+}
+
+fn update_url_for(appimage: bool, x86_64: bool) -> String {
+    if appimage && x86_64 {
+        super::download_url("ZipAgent-x86_64.AppImage")
+    } else {
+        super::RELEASES.to_owned()
+    }
+}
+
+/// fontconfig already picks a face with the script's glyphs and weights.
+pub fn font_family(_language: &str) -> &'static str {
+    ""
+}
+
+/// `$XDG_CONFIG_HOME/zipagent`, or `~/.config/zipagent`.
+pub fn config_dir() -> Option<PathBuf> {
+    let base = match std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
+        Some(d) => PathBuf::from(d),
+        None => std::env::home_dir()?.join(".config"),
+    };
+    Some(base.join("zipagent"))
+}
+
+/// File managers pass the files as arguments here, so there is nothing to
+/// listen for.
+pub fn forward_opened_files(_on_open: impl Fn(PathBuf) + 'static) {}
+
+/// winit has no way to start a drag from the window here, on X11 or
+/// Wayland, so rows can't be dragged out; "Extract selected…" does it.
+pub const DRAG_OUT: bool = false;
+
+/// Nothing is dragged, so there is nothing to limit.
+pub const DRAG_LIMIT: Option<u64> = None;
+
+/// Never called while [`DRAG_OUT`] is false; starts nothing.
+pub fn drag_out(_window: &slint::Window, _drag: crate::drag::Drag) -> bool {
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_an_executable_inside_the_appimage_counts() {
+        let appimage = Path::new("/home/sam/Apps/ZipAgent-x86_64.AppImage");
+        let mount = Path::new("/tmp/.mount_ZipAgeabc123");
+        let inside = Path::new("/tmp/.mount_ZipAgeabc123/usr/bin/zipagent-gui");
+        assert!(runs_from_appimage(
+            Some(appimage),
+            Some(mount),
+            Some(inside)
+        ));
+        assert!(runs_from_appimage(Some(appimage), None, Some(appimage)));
+
+        // A package install launched from another AppImage's launcher.
+        let launcher = Path::new("/home/sam/Apps/Launcher.AppImage");
+        let launcher_mount = Path::new("/tmp/.mount_Launchxyz");
+        let installed = Path::new("/usr/bin/zipagent-gui");
+        assert!(!runs_from_appimage(
+            Some(launcher),
+            Some(launcher_mount),
+            Some(installed)
+        ));
+        assert!(!runs_from_appimage(Some(launcher), None, Some(installed)));
+        // A sibling folder that only shares the mount's name as a prefix.
+        assert!(!runs_from_appimage(
+            Some(launcher),
+            Some(launcher_mount),
+            Some(Path::new("/tmp/.mount_Launchxyz2/usr/bin/zipagent-gui"))
+        ));
+
+        assert!(!runs_from_appimage(None, Some(mount), Some(inside)));
+        assert!(!runs_from_appimage(Some(appimage), Some(mount), None));
+    }
+
+    #[test]
+    fn an_appimage_downloads_the_new_appimage() {
+        assert_eq!(
+            update_url_for(true, true),
+            "https://github.com/manan-khanna/zipagent/releases/latest/download/ZipAgent-x86_64.AppImage"
+        );
+    }
+
+    #[test]
+    fn an_appimage_on_arm_opens_the_release_page() {
+        assert_eq!(
+            update_url_for(true, false),
+            "https://github.com/manan-khanna/zipagent/releases/latest"
+        );
+    }
+
+    #[test]
+    fn a_package_install_opens_the_release_page() {
+        assert_eq!(
+            update_url_for(false, true),
+            "https://github.com/manan-khanna/zipagent/releases/latest"
+        );
+    }
+}

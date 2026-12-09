@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://static.cloudflareinsights.com https://cloud.umami.is; connect-src https://cloudflareinsights.com https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.dev; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Is ZipAgent signed? Code signing policy for macOS and Windows</title>
+<meta name="description" content="The ZipAgent Mac app is signed with a Developer ID and notarized by Apple. Windows signing through the SignPath Foundation is pending; until then, check each download by SHA-256 or build provenance.">
+<link rel="canonical" href="https://zipagent.dev/code-signing.html">
+<meta property="og:url" content="https://zipagent.dev/code-signing.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ZipAgent">
+<meta property="og:title" content="Is ZipAgent signed? Code signing policy for macOS and Windows">
+<meta property="og:description" content="macOS downloads are signed and notarized; Windows signing through the SignPath Foundation is pending. Who approves each signing, and the privacy policy.">
+<meta property="og:image" content="https://zipagent.dev/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ZipAgent: extract huge archives without double the disk space.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"ZipAgent","item":"https://zipagent.dev/"},{"@type":"ListItem","position":2,"name":"Code signing policy","item":"https://zipagent.dev/code-signing.html"}]}
+</script>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=7">
+</head>
+<body>
+<div class="page">
+<aside class="side">
+<a class="brand" href="./"><img src="favicon.svg" alt="" width="48" height="48"><span>ZipAgent</span></a>
+<nav aria-label="On this page">
+<ul>
+<li><a href="./">Home</a></li>
+<li><a href="./#download">Download</a></li>
+<li><a href="#signing">Code signing</a></li>
+<li><a href="#roles">Team roles</a></li>
+<li><a href="#privacy">Privacy policy</a></li>
+<li><a href="verify.html">Is ZipAgent safe?</a></li>
+</ul>
+</nav>
+</aside>
+<div class="content">
+<header class="top">
+<div>
+<h1>Code signing policy</h1>
+<p class="lead">The macOS downloads are signed and notarized by Apple. Windows signing through the SignPath Foundation is pending. This page says what will be signed, who approves each signing, and what the programs do with your data.</p>
+</div>
+</header>
+<main>
+
+<h2 id="signing">Code signing</h2>
+<p>Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
+<p>ZipAgent has applied to the SignPath Foundation. Until the application is approved, the Windows downloads are not code-signed. Every download can still be checked with its SHA-256 checksum and its signed build provenance: <a href="verify.html">Verify your download</a>.</p>
+<p>What will be signed once the application is approved: the Windows programs <code>zipagent.exe</code> and <code>zipagent-gui.exe</code>, the setup <code>ZipAgent-x64-setup.exe</code> and the installer <code>ZipAgent-x64.msi</code> of each release. They are built from the tagged source in the public repository by the <a href="https://github.com/manan-khanna/zipagent/blob/main/.github/workflows/release.yml">release workflow</a> on GitHub Actions. Nothing built anywhere else, and nothing from another project, will be signed.</p>
+
+<h2 id="macos">macOS</h2>
+<p>From 0.1.12 the macOS app <code>ZipAgent.app</code>, the dmgs for Apple Silicon and Intel and the command line tool <code>zipagent</code> are signed with a Developer ID certificate, "Developer ID Application: Manan (YUM7LHFL47)", with the hardened runtime, and notarized by Apple. The notarization ticket is stapled to each dmg. They are signed by the same release workflow, from the tagged source, and need macOS 11 or later.</p>
+
+<h2 id="roles">Team roles</h2>
+<ul>
+<li>Committers and reviewers: <a href="https://github.com/manan-khanna">Manan</a></li>
+<li>Approvers: <a href="https://github.com/manan-khanna">Manan</a></li>
+</ul>
+<p>Every signing request is approved by hand. Changes to the source come only through the public repository, where CI tests every change on Linux, macOS and Windows.</p>
+
+<h2 id="privacy">Privacy policy</h2>
+<p>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.</p>
+<p>ZipAgent has no networking code and no networking library, no telemetry and no accounts. It reads the archive on your disk and writes the files next to it. The desktop app's two links, to the source code and to the latest release under Help, Check for updates, open in your web browser when you click them.</p>
+<p>This website, zipagent.dev, counts visits with <a href="https://www.cloudflare.com/web-analytics/">Cloudflare Web Analytics</a> and <a href="https://umami.is">Umami</a>, both of which set no cookies and stores nothing on your device. It reports which pages are visited, the referring site, and the country, browser and device type. The site has no accounts, forms or advertising.</p>
+</main>
+
+<footer>
+<p>ZipAgent is licensed under <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-MIT">MIT</a> OR <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-APACHE">Apache-2.0</a>. The downloads decode RAR with UnRAR, under its own <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-UNRAR">license</a>. <a href="https://github.com/manan-khanna/zipagent">Source on GitHub</a>. <a href="https://github.com/manan-khanna/zipagent/issues">Report a bug</a>.</p>
+<p>Made by <a href="https://manan-khanna.dev">Manan</a> (<a href="https://x.com/manan-khanna_the1">@manan-khanna_the1</a>).</p>
+</footer>
+</div>
+</div>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "65b9369f91c942498d33c347e9710538"}'></script>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="dfefc9c5-aa3b-42fa-9074-391ccd0b23af"></script>
+</body>
+</html>

@@ -1,0 +1,2271 @@
+//! Drives the real windows without a display, through Slint's testing
+//! backend and its software renderer: open an archive by dropping it, watch
+//! the space plan react, test it, extract it, type a password, give a half
+//! extracted archive back, switch the right-click menu, and run a
+//! right-click task, over existing files too.
+//!
+//! With `ZIPAGENT_GUI_SHOTS=<dir>` every state is also saved as a PNG, in
+//! light and dark, for checking the look by eye.
+//!
+//! The backend can be installed once per process, so this is one test.
+
+use std::cell::{Cell, RefCell};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use zipagent_core::session::{self, State};
+use zipagent_gui::args::{TaskArgs, TaskKind};
+use zipagent_gui::backend::Drops;
+use zipagent_gui::settings::Settings;
+use zipagent_gui::{
+    EntryRow, MainWindow, Mode, Palette, Phase, PlanView, Screen, TaskView, TaskWindow,
+    main_window, task_window,
+};
+use i_slint_backend_testing::{ElementHandle, TestingBackend, TestingBackendOptions};
+use slint::language::ColorScheme;
+use slint::platform::{Key, PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, LogicalSize, Model, Timer, TimerMode};
+
+const PASSWORD: &str = "open sesame";
+
+fn make_zip(dir: &Path) -> PathBuf {
+    make_zip_with(dir, None)
+}
+
+fn make_zip_with(dir: &Path, password: Option<&str>) -> PathBuf {
+    let path = dir.join("northwind.zip");
+    let mut w = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    let plain = zip::write::SimpleFileOptions::default();
+    let opts = match password {
+        Some(p) => plain.with_aes_encryption(zip::AesMode::Aes256, p),
+        None => plain,
+    };
+    for d in ["Northwind/", "Northwind/bin/", "Northwind/data/"] {
+        w.add_directory(d, plain).unwrap();
+    }
+    w.start_file("Northwind/README.txt", opts).unwrap();
+    w.write_all(b"Northwind demo build.\n").unwrap();
+    w.start_file("Northwind/bin/northwind", opts).unwrap();
+    w.write_all(&vec![7u8; 300_000]).unwrap();
+    for i in 0..30 {
+        w.start_file(format!("Northwind/data/level{i:02}.pak"), opts)
+            .unwrap();
+        w.write_all(&vec![i as u8; 40_000 + i * 1000]).unwrap();
+    }
+    w.finish().unwrap();
+    path
+}
+
+/// Runs the event loop until `done` holds, so worker threads can report in.
+fn wait_until(what: &str, done: impl Fn() -> bool + 'static) {
+    let ok = Rc::new(Cell::new(false));
+    let start = Instant::now();
+    let timer = Timer::default();
+    let o = ok.clone();
+    timer.start(TimerMode::Repeated, Duration::from_millis(5), move || {
+        if done() {
+            o.set(true);
+            let _ = slint::quit_event_loop();
+        } else if start.elapsed() > Duration::from_secs(30) {
+            let _ = slint::quit_event_loop();
+        }
+    });
+    // Hiding the last window also asks the loop to quit, so a stale quit can
+    // end a run early; go round again until the condition or the deadline.
+    while !ok.get() && start.elapsed() <= Duration::from_secs(30) {
+        slint::run_event_loop().unwrap();
+    }
+    assert!(ok.get(), "timed out waiting for {what}");
+}
+
+fn shot(window: &slint::Window, name: &str) {
+    let Some(dir) = std::env::var_os("ZIPAGENT_GUI_SHOTS") else {
+        return;
+    };
+    // Let state changes finish animating, as a person would see them.
+    let start = Instant::now();
+    wait_until("a moment", move || {
+        start.elapsed() > Duration::from_millis(400)
+    });
+    let image = window.take_snapshot().expect("rendering a snapshot");
+    let path = Path::new(&dir).join(format!("{name}.png"));
+    let file = std::io::BufWriter::new(std::fs::File::create(&path).unwrap());
+    let mut png = png::Encoder::new(file, image.width(), image.height());
+    png.set_color(png::ColorType::Rgba);
+    png.set_depth(png::BitDepth::Eight);
+    png.write_header()
+        .unwrap()
+        .write_image_data(image.as_bytes())
+        .unwrap();
+}
+
+fn main_window_flow(scheme: ColorScheme, tag: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = make_zip(dir.path());
+    let drops = Drops::default();
+    let settings_file = dir.path().join("config/settings.json");
+    let ui = main_window::build(
+        None,
+        &drops,
+        Settings::default(),
+        Some(settings_file.clone()),
+    )
+    .unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(980.0, 660.0));
+    assert_eq!(ui.get_screen(), Screen::Empty);
+    assert_eq!(ui.get_keep_free(), "2");
+    inside_window(&ui, "Drop an archive here");
+    shot(ui.window(), &format!("{tag}-1-empty"));
+    ui.set_drop_hover(true);
+    inside_window(&ui, "Drop the archive to open it");
+    shot(ui.window(), &format!("{tag}-1-drop-hover"));
+    ui.set_drop_hover(false);
+
+    // A file dropped on the window opens it.
+    (drops.on_drop.borrow().as_ref().unwrap())(archive.clone());
+    let w = ui.as_weak();
+    wait_until("the archive to open", move || {
+        let ui = w.unwrap();
+        ui.get_screen() == Screen::Opened && ui.get_plan().ready
+    });
+    assert!(ui.get_plan().fits, "{:?}", ui.get_plan().refusal);
+    assert!(
+        ui.get_summary().contains("35 entries"),
+        "{}",
+        ui.get_summary()
+    );
+    assert_eq!(
+        ui.get_output(),
+        dir.path().join("northwind").display().to_string()
+    );
+    shot(ui.window(), &format!("{tag}-2-opened"));
+
+    // The tree accepts arrows immediately after load, without a mouse click.
+    ui.window().dispatch_event(WindowEvent::KeyPressed {
+        text: Key::LeftArrow.into(),
+    });
+    assert_eq!(
+        ui.get_entries()
+            .iter()
+            .map(|r| r.path.to_string())
+            .collect::<Vec<_>>(),
+        ["Northwind"]
+    );
+    ui.window().dispatch_event(WindowEvent::KeyPressed {
+        text: Key::LeftArrow.into(),
+    });
+    assert_eq!(
+        inside_window(&ui, "Northwind").accessible_item_selected(),
+        Some(true)
+    );
+    ui.window().dispatch_event(WindowEvent::KeyPressed {
+        text: Key::RightArrow.into(),
+    });
+    assert!(ui.get_entries().iter().any(|r| r.path == "Northwind/bin"));
+    // Click a folder and navigate the same tree by keyboard.
+    let window = ui.window();
+    let folder = ElementHandle::find_by_accessible_label(&ui, "Northwind/bin")
+        .next()
+        .expect("the bin folder is visible");
+    assert_eq!(folder.accessible_description().unwrap(), "Folder");
+    assert_eq!(folder.accessible_expandable(), Some(true));
+    assert_eq!(folder.accessible_expanded(), Some(false));
+    assert_eq!(folder.accessible_item_selectable(), Some(true));
+    assert_eq!(folder.accessible_item_selected(), Some(false));
+    // Assistive technology can open and close a folder without a pointer.
+    folder.invoke_accessible_expand_action();
+    assert_eq!(folder.accessible_expanded(), Some(true));
+    assert_eq!(folder.accessible_item_selected(), Some(true));
+    assert!(
+        ui.get_entries()
+            .iter()
+            .any(|r| r.path == "Northwind/bin/northwind")
+    );
+    // Expanding an open folder must not collapse it.
+    folder.invoke_accessible_expand_action();
+    assert_eq!(folder.accessible_expanded(), Some(true));
+    assert!(
+        ui.get_entries()
+            .iter()
+            .any(|r| r.path == "Northwind/bin/northwind")
+    );
+    folder.invoke_accessible_default_action();
+    assert_eq!(folder.accessible_expanded(), Some(false));
+    assert!(
+        !ui.get_entries()
+            .iter()
+            .any(|r| r.path == "Northwind/bin/northwind")
+    );
+    let origin = folder.absolute_position();
+    let size = folder.size();
+    let pos =
+        slint::LogicalPosition::new(origin.x + size.width / 2.0, origin.y + size.height / 2.0);
+    window.dispatch_event(WindowEvent::PointerMoved { position: pos });
+    window.dispatch_event(WindowEvent::PointerPressed {
+        position: pos,
+        button: PointerEventButton::Left,
+    });
+    window.dispatch_event(WindowEvent::PointerReleased {
+        position: pos,
+        button: PointerEventButton::Left,
+    });
+    assert!(
+        ui.get_entries()
+            .iter()
+            .any(|r| r.path == "Northwind/bin/northwind")
+    );
+    assert_eq!(folder.accessible_expanded(), Some(true));
+    let file = ElementHandle::find_by_accessible_label(&ui, "Northwind/bin/northwind")
+        .next()
+        .expect("the file in the expanded folder is visible");
+    assert_eq!(file.accessible_description().unwrap(), "File");
+    assert_eq!(file.accessible_expandable(), Some(false));
+    window.dispatch_event(WindowEvent::KeyPressed {
+        text: Key::LeftArrow.into(),
+    });
+    assert!(
+        !ui.get_entries()
+            .iter()
+            .any(|r| r.path == "Northwind/bin/northwind")
+    );
+    window.dispatch_event(WindowEvent::KeyPressed {
+        text: Key::RightArrow.into(),
+    });
+    assert!(
+        ui.get_entries()
+            .iter()
+            .any(|r| r.path == "Northwind/bin/northwind")
+    );
+    shot(ui.window(), &format!("{tag}-2-tree-expanded"));
+    let key = |key: Key| {
+        window.dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+    };
+    let selected = |path: &str| {
+        assert_eq!(
+            inside_window(&ui, path).accessible_item_selected(),
+            Some(true),
+            "selection should be on {path}"
+        );
+    };
+    selected("Northwind/bin");
+    key(Key::RightArrow);
+    selected("Northwind/bin/northwind");
+    key(Key::RightArrow);
+    selected("Northwind/bin/northwind");
+    key(Key::LeftArrow);
+    selected("Northwind/bin");
+    assert_eq!(folder.accessible_expanded(), Some(true));
+    key(Key::LeftArrow);
+    assert_eq!(folder.accessible_expanded(), Some(false));
+    key(Key::LeftArrow);
+    selected("Northwind");
+    key(Key::RightArrow);
+    selected("Northwind/bin");
+    window.dispatch_event(WindowEvent::KeyPressed {
+        text: Key::DownArrow.into(),
+    });
+    selected("Northwind/data");
+    window.dispatch_event(WindowEvent::KeyPressed {
+        text: Key::RightArrow.into(),
+    });
+    assert!(
+        ui.get_entries()
+            .iter()
+            .any(|r| r.path == "Northwind/data/level29.pak")
+    );
+    selected("Northwind/data");
+    key(Key::RightArrow);
+    selected("Northwind/data/level00.pak");
+    for _ in 0..29 {
+        window.dispatch_event(WindowEvent::KeyPressed {
+            text: Key::DownArrow.into(),
+        });
+    }
+    selected("Northwind/data/level29.pak");
+    shot(ui.window(), &format!("{tag}-2-tree-scrolled"));
+    key(Key::LeftArrow);
+    selected("Northwind/data");
+    assert_eq!(
+        inside_window(&ui, "Northwind/data").accessible_expanded(),
+        Some(true)
+    );
+
+    // Asking to keep 100 TB free makes it not fit, and says by how much.
+    ui.set_keep_free("100000".into());
+    ui.invoke_keep_free_edited("100000".into());
+    let w = ui.as_weak();
+    wait_until("the plan to say no", move || !w.unwrap().get_plan().fits);
+    assert!(!ui.get_plan().fits);
+    assert!(!ui.get_plan().short.is_empty());
+    shot(ui.window(), &format!("{tag}-3-no-fit"));
+
+    ui.invoke_keep_free_edited("not a number".into());
+    assert!(!ui.get_keep_free_valid());
+    ui.set_keep_free("0".into());
+    ui.invoke_keep_free_edited("0".into());
+    assert!(ui.get_keep_free_valid());
+    let w = ui.as_weak();
+    wait_until("the plan to fit again", move || w.unwrap().get_plan().fits);
+    // Remembered for next time, in the file this window was given.
+    wait_until("the settings to be saved", move || {
+        Settings::load_from(&settings_file).keep_free == 0
+    });
+
+    ui.window().set_size(LogicalSize::new(640.0, 440.0));
+    let measured = ui.get_plan();
+    click_control(&ui, "Test");
+    let w = ui.as_weak();
+    wait_until("the test", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+    assert!(ui.get_task().message == "Test passed: 35 entries verified.");
+    // A task update that carries no plan of its own must not clear the
+    // measured one, or Extract is disabled once the test is over.
+    let plan = ui.get_plan();
+    assert!(plan.ready, "the measured plan was cleared by a task update");
+    assert_eq!(plan.needed, measured.needed);
+    assert_eq!(plan.fits, measured.fits);
+    inside_window(&ui, "Back");
+    shot(ui.window(), &format!("{tag}-4-tested"));
+    ui.invoke_back();
+    assert_eq!(ui.get_task().phase, Phase::Idle);
+
+    ui.set_verify_first(true);
+    ui.invoke_verify_first_toggled();
+    click_control(&ui, "Extract");
+    let w = ui.as_weak();
+    wait_until("the extraction", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+    let out = dir.path().join("northwind");
+    assert!(!archive.exists(), "the archive is gone once extracted");
+    assert_eq!(
+        std::fs::read(out.join("Northwind/data/level03.pak")).unwrap(),
+        vec![3u8; 43_000]
+    );
+    assert_eq!(
+        ui.get_task().message,
+        "All entries were extracted. The archive was removed."
+    );
+    assert_eq!(ui.get_task().heading, "Extraction complete");
+    assert_eq!(
+        ui.get_task().detail,
+        format!("Destination: {}", out.display())
+    );
+    inside_window(&ui, "Open folder");
+    inside_window(&ui, "Open another archive…");
+    shot(ui.window(), &format!("{tag}-5-done"));
+
+    ui.invoke_about();
+    let about = main_window::about_window().expect("About opens from the menu");
+    about.global::<Palette>().set_color_scheme(scheme);
+    about.window().set_size(LogicalSize::new(420.0, 470.0));
+    shot(about.window(), &format!("{tag}-6-about"));
+    about.hide().unwrap();
+    ui.hide().unwrap();
+}
+
+fn one(kind: TaskKind, archive: &Path) -> TaskArgs {
+    TaskArgs {
+        kind,
+        archives: vec![archive.to_path_buf()],
+        keep_archive: false,
+    }
+}
+
+/// The small window stays open when it is done, so a flow can read and
+/// capture the finished state.
+fn stay_open() -> Settings {
+    Settings {
+        close_when_done: false,
+        ..Settings::default()
+    }
+}
+
+/// "Extract here" on an archive of loose files puts them in a folder named
+/// after it rather than among whatever is next to the archive. One folder at
+/// the top goes next to the archive, as `keep_task_flow` checks.
+fn here_flow() {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = dir.path().join("loose.zip");
+    let mut w = zip::ZipWriter::new(std::fs::File::create(&archive).unwrap());
+    for name in ["readme.txt", "data/level.pak"] {
+        w.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        w.write_all(name.as_bytes()).unwrap();
+    }
+    w.finish().unwrap();
+    let (ui, start) =
+        task_window::build(one(TaskKind::ExtractHere, &archive), stay_open()).unwrap();
+    start();
+    let w = ui.as_weak();
+    wait_until("the extraction", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+    assert!(dir.path().join("loose/readme.txt").exists());
+    assert!(dir.path().join("loose/data/level.pak").exists());
+    assert!(!dir.path().join("readme.txt").exists());
+    assert_eq!(
+        ui.get_task().detail,
+        format!("Destination: {}", dir.path().join("loose").display())
+    );
+    ui.hide().unwrap();
+
+    // "Extract files…" goes exactly where the person pointed the picker.
+    let archive = make_zip(dir.path());
+    let chosen = dir.path().join("elsewhere");
+    std::fs::create_dir(&chosen).unwrap();
+    let args = one(TaskKind::ExtractFiles(Some(chosen.clone())), &archive);
+    let (ui, start) = task_window::build(args, stay_open()).unwrap();
+    start();
+    let w = ui.as_weak();
+    wait_until("the extraction", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+    assert!(chosen.join("Northwind/README.txt").exists());
+    assert!(!archive.exists());
+    ui.hide().unwrap();
+    // Without a folder there is nothing to run.
+    assert!(task_window::build(one(TaskKind::ExtractFiles(None), &archive), stay_open()).is_err());
+}
+
+/// A finished extraction offers the archives among the files it wrote, once,
+/// and clicking the offer extracts each into its own folder.
+fn nested_flow() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut deeper = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    deeper
+        .start_file("deep.txt", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    deeper.write_all(b"deep").unwrap();
+    let deeper = deeper.finish().unwrap().into_inner();
+    let inner = dir.path().join("inner.zip");
+    let mut w = zip::ZipWriter::new(std::fs::File::create(&inner).unwrap());
+    w.start_file("inside.txt", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    w.write_all(b"inside").unwrap();
+    w.start_file("deeper.zip", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    w.write_all(&deeper).unwrap();
+    w.finish().unwrap();
+    let inner_bytes = std::fs::read(&inner).unwrap();
+
+    let outer = dir.path().join("game.zip");
+    let mut w = zip::ZipWriter::new(std::fs::File::create(&outer).unwrap());
+    w.start_file("data/inner.zip", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    w.write_all(&inner_bytes).unwrap();
+    w.finish().unwrap();
+
+    let drops = Drops::default();
+    let ui = main_window::build(
+        Some(outer.clone()),
+        &drops,
+        Settings {
+            keep_free: 0,
+            ..Settings::default()
+        },
+        None,
+    )
+    .unwrap();
+    ui.window().set_size(LogicalSize::new(980.0, 660.0));
+    let w = ui.as_weak();
+    wait_until("the archive to open", move || {
+        let ui = w.unwrap();
+        ui.get_screen() == Screen::Opened && ui.get_plan().ready
+    });
+    assert!(ui.get_plan().fits, "{:?}", ui.get_plan().refusal);
+
+    click_control(&ui, "Extract");
+    let w = ui.as_weak();
+    wait_until("the extraction", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+    assert!(!outer.exists(), "the outer archive is gone");
+    let nested = dir.path().join("game/data/inner.zip");
+    assert!(nested.exists(), "the nested archive is in the output");
+    assert_eq!(ui.get_task().inside, "Extract and remove 1 archive inside");
+    inside_window(&ui, "Extract and remove 1 archive inside");
+    // It still fits at the main window's smallest size, in English and in
+    // Spanish, which is the widest.
+    ui.window().set_size(LogicalSize::new(640.0, 440.0));
+    inside_window(&ui, "Extract and remove 1 archive inside");
+    ui.invoke_open_settings();
+    let settings_window = main_window::settings_window().expect("Settings opens");
+    settings_window.set_language_index(2);
+    settings_window.invoke_choose_language(2);
+    let spanish = ui
+        .global::<zipagent_gui::Messages>()
+        .invoke_inside_count_remove(1, "1".into());
+    assert_eq!(spanish, "Extraer y eliminar el archivo que contiene");
+    let mut view = ui.get_task();
+    view.inside = spanish.clone();
+    ui.set_task(view);
+    inside_window(&ui, spanish.as_str());
+    settings_window.set_language_index(1);
+    settings_window.invoke_choose_language(1);
+    let english = ui
+        .global::<zipagent_gui::Messages>()
+        .invoke_inside_count_remove(1, "1".into());
+    let mut view = ui.get_task();
+    view.inside = english;
+    ui.set_task(view);
+    ui.window().set_size(LogicalSize::new(980.0, 660.0));
+    shot(ui.window(), "nested-1-offer");
+
+    click_control(&ui, "Extract and remove 1 archive inside");
+    let w = ui.as_weak();
+    wait_until("the nested extraction", move || {
+        let ui = w.unwrap();
+        !nested.exists() && ui.get_task().phase == Phase::Done
+    });
+    assert_eq!(
+        std::fs::read(dir.path().join("game/data/inner/inside.txt")).unwrap(),
+        b"inside"
+    );
+    assert!(
+        dir.path().join("game/data/inner/deeper.zip").exists(),
+        "an archive inside the nested one stays where it landed"
+    );
+    assert!(!dir.path().join("game/data/inner/deeper").exists());
+    assert_eq!(ui.get_task().inside, "", "one level only");
+    shot(ui.window(), "nested-2-done");
+    ui.hide().unwrap();
+}
+
+/// The right-click window offers the same archives when it is set to stay
+/// open after the extraction.
+fn nested_task_window_flow() {
+    let dir = tempfile::tempdir().unwrap();
+    let inner = dir.path().join("inner.zip");
+    let mut w = zip::ZipWriter::new(std::fs::File::create(&inner).unwrap());
+    w.start_file("inside.txt", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    w.write_all(b"inside").unwrap();
+    w.finish().unwrap();
+    let inner_bytes = std::fs::read(&inner).unwrap();
+
+    let outer = dir.path().join("game.zip");
+    let mut w = zip::ZipWriter::new(std::fs::File::create(&outer).unwrap());
+    w.start_file("data/inner.zip", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    w.write_all(&inner_bytes).unwrap();
+    w.finish().unwrap();
+
+    // The task window follows the selected language; use the widest label.
+    slint::select_bundled_translation("es").unwrap();
+    let settings = Settings {
+        keep_free: 0,
+        ..stay_open()
+    };
+    let (ui, start) = task_window::build(one(TaskKind::ExtractTo, &outer), settings).unwrap();
+    start();
+    let w = ui.as_weak();
+    wait_until("the extraction", move || {
+        let t = w.unwrap().get_task();
+        t.phase == Phase::Done || t.phase == Phase::Failed
+    });
+    assert_eq!(
+        ui.get_task().phase,
+        Phase::Done,
+        "{}",
+        ui.get_task().message
+    );
+    assert_eq!(
+        ui.get_task().inside,
+        "Extraer y eliminar el archivo que contiene"
+    );
+    let _ = ui.window().take_snapshot().unwrap();
+    ui.window().set_size(LogicalSize::new(420.0, 270.0));
+    let _ = ui.window().take_snapshot().unwrap();
+    let button =
+        ElementHandle::find_by_accessible_label(&ui, "Extraer y eliminar el archivo que contiene")
+            .next()
+            .expect("the offer is visible");
+    let p = button.absolute_position();
+    let s = button.size();
+    let window = ui.window().size().to_logical(ui.window().scale_factor());
+    assert!(
+        p.x >= 0.0
+            && p.y >= 0.0
+            && p.x + s.width <= window.width + 0.5
+            && p.y + s.height <= window.height + 0.5,
+        "the offer fits at 420 x 270: position {p:?}, size {s:?}, window {window:?}"
+    );
+    ui.invoke_extract_inside();
+    let nested = dir.path().join("game/data/inner.zip");
+    let w = ui.as_weak();
+    wait_until("the nested extraction", move || {
+        let ui = w.unwrap();
+        !nested.exists() && ui.get_task().phase == Phase::Done
+    });
+    assert_eq!(
+        std::fs::read(dir.path().join("game/data/inner/inside.txt")).unwrap(),
+        b"inside"
+    );
+    ui.hide().unwrap();
+}
+
+/// By default the small window closes itself once everything is extracted,
+/// as other extractors' do, but a test's result stays on screen.
+fn close_flow() {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = make_zip(dir.path());
+    let (ui, start) =
+        task_window::build(one(TaskKind::Test, &archive), Settings::default()).unwrap();
+    start();
+    let w = ui.as_weak();
+    wait_until("the test", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+    assert!(ui.window().is_visible(), "a test's result stays on screen");
+    ui.hide().unwrap();
+
+    let (ui, start) =
+        task_window::build(one(TaskKind::ExtractTo, &archive), Settings::default()).unwrap();
+    assert!(ui.window().is_visible());
+    start();
+    let w = ui.as_weak();
+    wait_until("the extraction", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+    assert!(!ui.window().is_visible(), "the window closed itself");
+    assert!(dir.path().join("northwind/Northwind/README.txt").exists());
+}
+
+/// With "Remove the archive during extraction" cleared in the app, a plain
+/// "Extract here" keeps the archive too, as other extractors always do.
+fn keep_setting_flow() {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = make_zip(dir.path());
+    let before = std::fs::read(&archive).unwrap();
+    let settings = Settings {
+        keep_archive: true,
+        ..stay_open()
+    };
+    let (ui, start) = task_window::build(one(TaskKind::ExtractHere, &archive), settings).unwrap();
+    start();
+    let w = ui.as_weak();
+    wait_until("the extraction", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+    assert_eq!(
+        ui.get_task().message,
+        "All entries were extracted. The archive was kept."
+    );
+    assert_eq!(std::fs::read(&archive).unwrap(), before);
+    assert!(dir.path().join("Northwind/README.txt").exists());
+    ui.hide().unwrap();
+}
+
+/// Unticking "Remove the archive during extraction" plans for every file,
+/// remembers the choice, and extracts without touching the archive.
+fn keep_flow(scheme: ColorScheme, tag: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = make_zip(dir.path());
+    let before = std::fs::read(&archive).unwrap();
+    let settings_file = dir.path().join("config/settings.json");
+    let drops = Drops::default();
+    let ui = main_window::build(
+        Some(archive.clone()),
+        &drops,
+        Settings {
+            keep_free: 0,
+            ..Settings::default()
+        },
+        Some(settings_file.clone()),
+    )
+    .unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(980.0, 660.0));
+    let w = ui.as_weak();
+    wait_until("the archive to open", move || {
+        let ui = w.unwrap();
+        ui.get_screen() == Screen::Opened && ui.get_plan().ready
+    });
+    assert!(ui.get_remove_archive(), "removing is the default");
+    assert!(!ui.get_plan().keep_archive);
+
+    ui.set_remove_archive(false);
+    ui.invoke_remove_archive_toggled();
+    let w = ui.as_weak();
+    wait_until("the plan for keeping", move || {
+        w.unwrap().get_plan().keep_archive
+    });
+    let plan = ui.get_plan();
+    assert!(plan.fits, "{}", plan.refusal);
+    assert_eq!(plan.needed, plan.normal, "keeping needs every file");
+    assert!(plan.short.is_empty());
+    shot(ui.window(), &format!("{tag}-17-keep-opened"));
+    wait_until("the choice to be saved", move || {
+        Settings::load_from(&settings_file).keep_archive
+    });
+
+    ui.invoke_extract();
+    let w = ui.as_weak();
+    wait_until("the extraction", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+    assert_eq!(
+        ui.get_task().message,
+        "All entries were extracted. The archive was kept."
+    );
+    assert_eq!(std::fs::read(&archive).unwrap(), before);
+    assert_eq!(
+        std::fs::read(dir.path().join("northwind/Northwind/data/level07.pak")).unwrap(),
+        vec![7u8; 47_000]
+    );
+    assert!(!session::locate(&archive).unwrap().1.exists());
+    shot(ui.window(), &format!("{tag}-18-keep-done"));
+    ui.hide().unwrap();
+}
+
+/// Two rows chosen in the tree, one with a click and one with Space,
+/// extract through "Extract selected…" into the folder picked, and only
+/// those, while the archive stays as it was although "Remove the archive
+/// during extraction" is on.
+fn selection_flow(scheme: ColorScheme, tag: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = make_zip(dir.path());
+    let before = std::fs::read(&archive).unwrap();
+    let drops = Drops::default();
+    let ui = main_window::build(
+        Some(archive.clone()),
+        &drops,
+        Settings {
+            keep_free: 0,
+            ..Settings::default()
+        },
+        None,
+    )
+    .unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(980.0, 660.0));
+    let w = ui.as_weak();
+    wait_until("the archive to open", move || {
+        let ui = w.unwrap();
+        ui.get_screen() == Screen::Opened && ui.get_plan().ready
+    });
+    assert!(ui.get_remove_archive());
+    assert_eq!(ui.get_selection_count(), 0);
+    assert!(
+        ElementHandle::find_by_accessible_label(&ui, "Extract selected…")
+            .next()
+            .is_none(),
+        "nothing chosen, nothing to offer"
+    );
+
+    // The single root opens by itself: Northwind, bin, data, README.txt.
+    // A plain click only moves the cursor; Space chooses the row under it.
+    click_control(&ui, "Northwind/README.txt");
+    assert_eq!(ui.get_selection_count(), 0, "a plain click chooses nothing");
+    let key = |key: Key| {
+        ui.window()
+            .dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+    };
+    let chosen = |path: &str| inside_window(&ui, path).accessible_checked();
+    key(Key::Space);
+    assert_eq!(ui.get_selection_count(), 1);
+    key(Key::UpArrow);
+    key(Key::Space);
+    assert_eq!(chosen("Northwind/data"), Some(true));
+    key(Key::Space);
+    assert_eq!(
+        chosen("Northwind/data"),
+        Some(false),
+        "Space again takes the row out, although the cursor is on it"
+    );
+    assert_eq!(
+        inside_window(&ui, "Northwind/data").accessible_item_selected(),
+        Some(true),
+        "the cursor is the selected item"
+    );
+    key(Key::Space);
+    assert_eq!(ui.get_selection_count(), 2);
+    for path in ["Northwind/README.txt", "Northwind/data"] {
+        assert_eq!(chosen(path), Some(true), "{path} is chosen");
+    }
+    assert_eq!(chosen("Northwind/bin"), Some(false));
+    // Extract still removes the archive, and the Remove box still says so,
+    // while the footer says what the selection does.
+    inside_window(
+        &ui,
+        "The archive is deleted as files are extracted. An interrupted extraction can be \
+         resumed, and the archive can often be restored.",
+    );
+    inside_window(
+        &ui,
+        "2 items selected. Extracting the selection keeps the archive unchanged.",
+    );
+    // The switch that deletes the archive comes first, above Verify.
+    assert!(
+        inside_window(&ui, "Remove the archive during extraction")
+            .absolute_position()
+            .y
+            < inside_window(&ui, "Verify archive before extracting")
+                .absolute_position()
+                .y,
+        "Remove sits above Verify"
+    );
+    key(Key::Escape);
+    assert_eq!(ui.get_selection_count(), 0, "Escape empties the selection");
+    assert_eq!(chosen("Northwind/README.txt"), Some(false));
+    key(Key::Space);
+    key(Key::DownArrow);
+    key(Key::Space);
+    assert_eq!(ui.get_selection_count(), 2);
+
+    // A click in the empty space below the rows empties the selection, as
+    // in a file manager, but not with Ctrl, Cmd or Shift held, nor a click outside
+    // the list.
+    let last = inside_window(&ui, "Northwind/README.txt");
+    let below = slint::LogicalPosition::new(
+        last.absolute_position().x + last.size().width / 2.0,
+        last.absolute_position().y + last.size().height * 2.5,
+    );
+    for (modifier, name) in [
+        (Key::Control, "Ctrl"),
+        (Key::Meta, "Cmd"),
+        (Key::Shift, "Shift"),
+    ] {
+        ui.window().dispatch_event(WindowEvent::KeyPressed {
+            text: modifier.into(),
+        });
+        click_at(&ui, below);
+        ui.window().dispatch_event(WindowEvent::KeyReleased {
+            text: modifier.into(),
+        });
+        assert_eq!(
+            ui.get_selection_count(),
+            2,
+            "a click with {name} in empty space keeps the selection"
+        );
+    }
+    for _ in 0..2 {
+        click_control(&ui, "Verify archive before extracting");
+    }
+    assert_eq!(
+        ui.get_selection_count(),
+        2,
+        "a click outside the list keeps the selection"
+    );
+    click_at(&ui, below);
+    assert_eq!(
+        ui.get_selection_count(),
+        0,
+        "a click in empty space empties the selection"
+    );
+    assert_eq!(chosen("Northwind/data"), Some(false));
+    // The list keeps the keyboard: Space chooses the row under the cursor.
+    key(Key::Space);
+    assert_eq!(ui.get_selection_count(), 1);
+    key(Key::UpArrow);
+    key(Key::Space);
+    assert_eq!(ui.get_selection_count(), 2);
+    for path in ["Northwind/README.txt", "Northwind/data"] {
+        assert_eq!(chosen(path), Some(true), "{path} is chosen");
+    }
+
+    inside_window(&ui, "Extract selected…");
+    // With rows chosen the main button says it still takes everything.
+    inside_window(&ui, "Extract all");
+    shot(ui.window(), &format!("{tag}-21-selection"));
+
+    // Dragging a chosen row out takes the whole selection, and any other
+    // row goes alone. The system's drag can't run here, and Linux has none,
+    // so the window is told it has one and the paths are watched instead.
+    let dragged = Rc::new(RefCell::new(Vec::<Vec<String>>::new()));
+    let d = dragged.clone();
+    main_window::watch_drags(move |mut paths| {
+        paths.sort();
+        d.borrow_mut().push(paths);
+    });
+    ui.set_drag_out_available(true);
+    let open = inside_window(&ui, "Northwind/bin").accessible_expanded();
+    for label in ["Northwind/README.txt", "Northwind/bin"] {
+        drag_row(&ui, label);
+        let w = ui.as_weak();
+        wait_until("the drag to end", move || w.unwrap().get_drag_row() < 0);
+    }
+    assert_eq!(
+        *dragged.borrow(),
+        [
+            vec![
+                "Northwind/README.txt".to_string(),
+                "Northwind/data".to_string()
+            ],
+            vec!["Northwind/bin".to_string()],
+        ]
+    );
+    assert_eq!(
+        ui.get_selection_count(),
+        2,
+        "a drag's release chooses nothing"
+    );
+    assert_eq!(
+        inside_window(&ui, "Northwind/bin").accessible_expanded(),
+        open,
+        "nor opens or closes the folder it started on"
+    );
+    // A move within the threshold is still a click.
+    let row = inside_window(&ui, "Northwind/bin");
+    let (p, s) = (row.absolute_position(), row.size());
+    let at = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
+    let near = slint::LogicalPosition::new(at.x + 3.0, at.y);
+    ui.window()
+        .dispatch_event(WindowEvent::PointerMoved { position: at });
+    ui.window().dispatch_event(WindowEvent::PointerPressed {
+        position: at,
+        button: PointerEventButton::Left,
+    });
+    ui.window()
+        .dispatch_event(WindowEvent::PointerMoved { position: near });
+    ui.window().dispatch_event(WindowEvent::PointerReleased {
+        position: near,
+        button: PointerEventButton::Left,
+    });
+    assert_eq!(dragged.borrow().len(), 2, "no drag");
+    assert_eq!(
+        inside_window(&ui, "Northwind/bin").accessible_expanded(),
+        open.map(|o| !o)
+    );
+    click_control(&ui, "Northwind/bin");
+    ui.set_drag_out_available(false);
+
+    let picked = dir.path().join("picked");
+    let answer = picked.clone();
+    main_window::answer_folder_picker(move || Some(answer.clone()));
+    ui.invoke_extract_selected();
+    let w = ui.as_weak();
+    wait_until("the extraction of the selection", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+    assert_eq!(
+        ui.get_task().message,
+        "The selected entries were extracted. The archive was kept."
+    );
+    assert_eq!(std::fs::read(&archive).unwrap(), before);
+    assert_eq!(
+        std::fs::read(picked.join("Northwind/README.txt")).unwrap(),
+        b"Northwind demo build.\n"
+    );
+    for i in 0..30u8 {
+        assert_eq!(
+            std::fs::read(picked.join(format!("Northwind/data/level{i:02}.pak"))).unwrap(),
+            vec![i; 40_000 + usize::from(i) * 1000]
+        );
+    }
+    assert!(!picked.join("Northwind/bin").exists(), "bin was not chosen");
+    assert!(!session::locate(&archive).unwrap().1.exists());
+    shot(ui.window(), &format!("{tag}-22-selection-done"));
+    ui.hide().unwrap();
+}
+
+/// "Extract here (keep archive)" from the right-click menu.
+fn keep_task_flow(scheme: ColorScheme, tag: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = make_zip(dir.path());
+    let before = std::fs::read(&archive).unwrap();
+    let args = TaskArgs {
+        keep_archive: true,
+        ..one(TaskKind::ExtractHere, &archive)
+    };
+    let (ui, start) = task_window::build(args, stay_open()).unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(480.0, 250.0));
+    start();
+    let w = ui.as_weak();
+    wait_until("the task", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+    assert_eq!(
+        ui.get_task().message,
+        "All entries were extracted. The archive was kept."
+    );
+    assert_eq!(std::fs::read(&archive).unwrap(), before);
+    assert!(dir.path().join("Northwind/README.txt").exists());
+    shot(ui.window(), &format!("{tag}-19-task-keep-done"));
+    ui.hide().unwrap();
+}
+
+/// Several archives from one right-click run in turn; one that fails stops
+/// the rest and says how many never started.
+fn queue_flow(scheme: ColorScheme, tag: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let names = ["Northwind-1.zip", "Northwind-2.zip", "Northwind-3.zip"];
+    let archives: Vec<PathBuf> = names
+        .iter()
+        .map(|n| {
+            let p = dir.path().join(n);
+            std::fs::rename(make_zip(dir.path()), &p).unwrap();
+            p
+        })
+        .collect();
+    let args = TaskArgs {
+        kind: TaskKind::ExtractTo,
+        archives: archives.clone(),
+        keep_archive: false,
+    };
+    let (ui, start) = task_window::build(args, stay_open()).unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(480.0, 270.0));
+    start();
+    let w = ui.as_weak();
+    wait_until("every archive", move || {
+        w.unwrap().get_task().step == "All 3 archives completed."
+    });
+    assert_eq!(ui.get_task().phase, Phase::Done);
+    for (archive, folder) in archives
+        .iter()
+        .zip(["Northwind-1", "Northwind-2", "Northwind-3"])
+    {
+        assert!(!archive.exists());
+        assert!(
+            dir.path()
+                .join(folder)
+                .join("Northwind/README.txt")
+                .exists()
+        );
+    }
+    shot(ui.window(), &format!("{tag}-20-task-queue-done"));
+    ui.hide().unwrap();
+
+    // The second can't go where it should: a file is in the way, and the
+    // person declines to replace it.
+    let dir = tempfile::tempdir().unwrap();
+    let archives: Vec<PathBuf> = names
+        .iter()
+        .map(|n| {
+            let p = dir.path().join(n);
+            std::fs::rename(make_zip(dir.path()), &p).unwrap();
+            p
+        })
+        .collect();
+    let blocker = dir.path().join("Northwind-2/Northwind/README.txt");
+    std::fs::create_dir_all(blocker.parent().unwrap()).unwrap();
+    std::fs::write(&blocker, b"mine").unwrap();
+    let args = TaskArgs {
+        kind: TaskKind::ExtractTo,
+        archives: archives.clone(),
+        keep_archive: false,
+    };
+    let (ui, start) = task_window::build(args, Settings::default()).unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(480.0, 270.0));
+    start();
+    let w = ui.as_weak();
+    wait_until("the second to ask", move || w.unwrap().get_replace_shown());
+    ui.invoke_replace_cancel();
+    let w = ui.as_weak();
+    wait_until("the second to fail", move || {
+        w.unwrap().get_task().phase == Phase::Failed
+    });
+    assert_eq!(
+        ui.get_task().step,
+        "Archive 2 of 3. 1 more archive has not started."
+    );
+    assert_eq!(ui.get_task().heading, "Extraction failed");
+    assert!(ui.window().is_visible(), "a failure stays on screen");
+    assert!(!archives[0].exists());
+    assert!(archives[1].exists() && archives[2].exists());
+    assert!(!dir.path().join("Northwind-3").exists());
+    assert_eq!(std::fs::read(&blocker).unwrap(), b"mine");
+    shot(ui.window(), &format!("{tag}-21-task-queue-stopped"));
+    ui.hide().unwrap();
+}
+
+fn task_window_flow(scheme: ColorScheme, tag: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = make_zip(dir.path());
+    let (ui, start) = task_window::build(one(TaskKind::ExtractTo, &archive), stay_open()).unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(480.0, 250.0));
+    // Nothing happens before the window says go.
+    assert_eq!(ui.get_task().phase, Phase::Checking);
+    assert!(archive.exists());
+    start();
+    let w = ui.as_weak();
+    wait_until("the task", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+    assert!(dir.path().join("northwind/Northwind/README.txt").exists());
+    assert!(!archive.exists());
+    assert!(
+        ui.get_task().space.starts_with("Required: "),
+        "the plan stays in view: {}",
+        ui.get_task().space
+    );
+    shot(ui.window(), &format!("{tag}-7-task-done"));
+    ui.hide().unwrap();
+
+    // A right-click test of an encrypted archive asks in the small window.
+    let locked = tempfile::tempdir().unwrap();
+    let archive = make_zip_with(locked.path(), Some(PASSWORD));
+    let (ui, start) =
+        task_window::build(one(TaskKind::Test, &archive), Settings::default()).unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(480.0, 250.0));
+    start();
+    let w = ui.as_weak();
+    wait_until("the task's prompt", move || w.unwrap().get_password_shown());
+    shot(ui.window(), &format!("{tag}-14-task-password"));
+    ui.invoke_password_cancel();
+    let w = ui.as_weak();
+    wait_until("the task to give up", move || {
+        w.unwrap().get_task().phase == Phase::Failed
+    });
+    assert_eq!(
+        ui.get_task().message,
+        "Test cancelled. The archive was not modified."
+    );
+    ui.hide().unwrap();
+}
+
+/// A right-click extraction over files already there asks about each one
+/// until told to do the same for the rest, and touches nothing until every
+/// answer is in. Skip keeps the existing file, and keep both adds the
+/// archive's copy beside it.
+fn replace_flow(scheme: ColorScheme, tag: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = make_zip(dir.path());
+    let out = dir.path().join("northwind");
+    let names = [
+        "Northwind/README.txt",
+        "Northwind/bin/northwind",
+        "Northwind/data/level00.pak",
+    ];
+    for name in names {
+        let path = out.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "old").unwrap();
+    }
+
+    for replace in [false, true] {
+        let (ui, start) =
+            task_window::build(one(TaskKind::ExtractTo, &archive), stay_open()).unwrap();
+        ui.global::<Palette>().set_color_scheme(scheme);
+        ui.window().set_size(LogicalSize::new(480.0, 270.0));
+        start();
+        let w = ui.as_weak();
+        wait_until("the replace prompt", move || w.unwrap().get_replace_shown());
+        let first = ui.get_replace_text().to_string();
+        assert!(
+            first.ends_with(&format!("' already exists in {}.", out.display())),
+            "{first}"
+        );
+        assert_eq!(ui.get_replace_rest(), "Do the same for the next 2 files");
+        assert!(
+            ui.get_replace_note()
+                .contains("the archive's copy is not kept")
+        );
+        if replace {
+            // Skip the first, then keep both of the other two at once.
+            ui.invoke_replace_answer(1, false);
+            let w = ui.as_weak();
+            let asked = first.clone();
+            wait_until("the second question", move || {
+                let ui = w.unwrap();
+                ui.get_replace_shown() && ui.get_replace_text() != asked.as_str()
+            });
+            assert_eq!(ui.get_replace_rest(), "Do the same for the next file");
+            ui.invoke_replace_answer(2, true);
+            let w = ui.as_weak();
+            wait_until("the task", move || {
+                w.unwrap().get_task().phase == Phase::Done
+            });
+            for name in names {
+                let path = out.join(name);
+                assert_eq!(std::fs::read(&path).unwrap(), b"old", "{name}");
+                let mut beside = path.file_stem().unwrap().to_os_string();
+                beside.push(" (2)");
+                if let Some(ext) = path.extension() {
+                    beside.push(".");
+                    beside.push(ext);
+                }
+                let beside = path.with_file_name(beside);
+                // Windows shows the path with its own separator.
+                let skipped = first.replace('\\', "/").contains(&format!("'{name}'"));
+                assert_eq!(beside.exists(), !skipped, "{name}");
+            }
+            assert!(!archive.exists());
+            assert!(!out.join(".zipagent-replaced").exists());
+        } else {
+            shot(ui.window(), &format!("{tag}-15-task-replace"));
+            ui.invoke_replace_cancel();
+            let w = ui.as_weak();
+            wait_until("the task to give up", move || {
+                w.unwrap().get_task().phase == Phase::Failed
+            });
+            assert_eq!(
+                ui.get_task().message,
+                "Extraction cancelled. The archive was not modified."
+            );
+            for name in names {
+                assert_eq!(std::fs::read(out.join(name)).unwrap(), b"old");
+            }
+            assert!(archive.exists());
+        }
+        ui.hide().unwrap();
+    }
+}
+
+fn password_flow(scheme: ColorScheme, tag: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = make_zip_with(dir.path(), Some(PASSWORD));
+    let drops = Drops::default();
+    let ui = main_window::build(Some(archive.clone()), &drops, Settings::default(), None).unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(980.0, 660.0));
+
+    let w = ui.as_weak();
+    wait_until("the prompt", move || w.unwrap().get_password_shown());
+    assert!(!ui.get_password_wrong());
+    assert_eq!(ui.get_password_name(), "northwind.zip");
+    shot(ui.window(), &format!("{tag}-11-password"));
+
+    ui.invoke_password_ok("not it".into());
+    assert!(
+        !ui.get_password_shown(),
+        "the prompt closes while it checks"
+    );
+    let w = ui.as_weak();
+    wait_until("the prompt to come back", move || {
+        let ui = w.unwrap();
+        ui.get_password_shown() && ui.get_password_wrong()
+    });
+    shot(ui.window(), &format!("{tag}-12-password-wrong"));
+
+    ui.invoke_password_ok(PASSWORD.into());
+    let w = ui.as_weak();
+    wait_until("the archive to open", move || {
+        let ui = w.unwrap();
+        ui.get_screen() == Screen::Opened && ui.get_plan().ready
+    });
+
+    // The password is remembered for this archive: testing doesn't ask.
+    ui.invoke_test();
+    let w = ui.as_weak();
+    wait_until("the test", move || {
+        let ui = w.unwrap();
+        ui.get_task().phase == Phase::Done || ui.get_password_shown()
+    });
+    assert!(!ui.get_password_shown(), "asked twice");
+    assert!(ui.get_task().message == "Test passed: 35 entries verified.");
+    ui.hide().unwrap();
+}
+
+fn give_back_flow(scheme: ColorScheme, tag: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = make_zip(dir.path());
+    // Start an extraction and stop before the first batch: the journal
+    // exists, so the archive is half extracted.
+    let (primary, paths) = session::locate(&archive).unwrap();
+    let reads = Default::default();
+    let State::Fresh(job, out) = session::open(
+        &primary,
+        &paths,
+        session::Output::Default,
+        None,
+        true,
+        None,
+        &reads,
+    )
+    .unwrap() else {
+        panic!("a new archive opens fresh");
+    };
+    session::begin(&job, &paths, out, false, None).unwrap();
+    drop(job);
+
+    let drops = Drops::default();
+    let ui = main_window::build(Some(archive.clone()), &drops, Settings::default(), None).unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(980.0, 660.0));
+    let w = ui.as_weak();
+    wait_until("the half-extracted archive", move || {
+        let ui = w.unwrap();
+        ui.get_screen() == Screen::Opened && ui.get_plan().ready
+    });
+    assert_eq!(ui.get_mode(), zipagent_gui::Mode::Resume);
+    shot(ui.window(), &format!("{tag}-15-resume"));
+
+    ui.invoke_give_back();
+    let w = ui.as_weak();
+    wait_until("the archive back", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+    assert!(
+        ui.get_task()
+            .message
+            .starts_with("Archive restored. It contains the 35 entries not yet extracted."),
+        "{}",
+        ui.get_task().message
+    );
+    assert!(!paths.exists(), "the journal is gone");
+    shot(ui.window(), &format!("{tag}-16-given-back"));
+
+    // Looking again shows a normal archive.
+    ui.invoke_back();
+    let w = ui.as_weak();
+    wait_until("the archive to reopen", move || {
+        let ui = w.unwrap();
+        ui.get_screen() == Screen::Opened && ui.get_mode() == zipagent_gui::Mode::Fresh
+    });
+    ui.hide().unwrap();
+}
+
+/// The restore button works on the archive on screen. A run on one archive
+/// remembers it in the runner; opening a half-extracted archive afterwards
+/// must not bring that earlier one back to the button.
+fn give_back_on_screen_flow(scheme: ColorScheme, tag: &str) {
+    let a_dir = tempfile::tempdir().unwrap();
+    let a = make_zip(a_dir.path());
+    let b_dir = tempfile::tempdir().unwrap();
+    let b = make_zip(b_dir.path());
+    // B is half extracted before the window ever sees it.
+    let (b_primary, b_paths) = session::locate(&b).unwrap();
+    let reads = Default::default();
+    let State::Fresh(job, out) = session::open(
+        &b_primary,
+        &b_paths,
+        session::Output::Default,
+        None,
+        true,
+        None,
+        &reads,
+    )
+    .unwrap() else {
+        panic!("a new archive opens fresh");
+    };
+    session::begin(&job, &b_paths, out, false, None).unwrap();
+    drop(job);
+
+    let drops = Drops::default();
+    let ui = main_window::build(None, &drops, Settings::default(), None).unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(980.0, 660.0));
+
+    // Extract A to the end: the runner now remembers A.
+    (drops.on_drop.borrow().as_ref().unwrap())(a.clone());
+    let w = ui.as_weak();
+    wait_until("A to open", move || {
+        let ui = w.unwrap();
+        ui.get_screen() == Screen::Opened
+            && ui.get_plan().ready
+            && ui.get_mode() == zipagent_gui::Mode::Fresh
+    });
+    ui.invoke_extract();
+    let w = ui.as_weak();
+    wait_until("A extracted", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+
+    // Open B, which is half extracted, and ask for it back.
+    (drops.on_drop.borrow().as_ref().unwrap())(b.clone());
+    let w = ui.as_weak();
+    wait_until("B to open", move || {
+        let ui = w.unwrap();
+        ui.get_screen() == Screen::Opened && ui.get_mode() == zipagent_gui::Mode::Resume
+    });
+    ui.invoke_give_back();
+    let w = ui.as_weak();
+    wait_until("B restored", move || {
+        w.unwrap().get_task().phase == Phase::Done
+    });
+    assert!(!b_paths.exists(), "B's journal is gone");
+    assert!(b.exists(), "B is whole again");
+    shot(ui.window(), &format!("{tag}-17-given-back-on-screen"));
+    ui.hide().unwrap();
+}
+
+/// Only where the menu entries are plain files under `$XDG_DATA_HOME`, which
+/// the test points at a temporary folder; elsewhere it would touch the real
+/// registry.
+fn shell_switch_flow(scheme: ColorScheme, tag: &str, data: &Path) {
+    let drops = Drops::default();
+    let ui = main_window::build(None, &drops, Settings::default(), None).unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(980.0, 660.0));
+    assert!(ui.get_shell_menu_available());
+
+    ui.set_shell_menu_on(true);
+    ui.invoke_shell_menu_toggled();
+    let w = ui.as_weak();
+    wait_until("the menu to be added", move || {
+        w.unwrap().get_notice() != ""
+    });
+    assert_eq!(ui.get_notice(), "Context menu entries added.");
+    assert!(!ui.get_notice_bad());
+    // The startup check, answering late, didn't flip the switch back.
+    assert!(ui.get_shell_menu_on());
+    assert!(data.join("kio/servicemenus/zipagent.desktop").exists());
+    shot(ui.window(), &format!("{tag}-13-right-click-menu"));
+
+    ui.set_notice("".into());
+    ui.set_shell_menu_on(false);
+    ui.invoke_shell_menu_toggled();
+    let w = ui.as_weak();
+    wait_until("the menu to be removed", move || {
+        w.unwrap().get_notice() != ""
+    });
+    assert!(!data.join("kio/servicemenus/zipagent.desktop").exists());
+    ui.hide().unwrap();
+}
+
+/// States a real run passes through too quickly to catch, drawn from the
+/// values they would hold, only for looking at.
+fn task_window_states(scheme: ColorScheme, tag: &str) {
+    if std::env::var_os("ZIPAGENT_GUI_SHOTS").is_none() {
+        return;
+    }
+    let ui = TaskWindow::new().unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(480.0, 230.0));
+    ui.show().unwrap();
+    let base = TaskView {
+        heading: "Extracting Northwind-1.4.7z".into(),
+        detail: "Destination: /home/sam/Games/Northwind-1.4".into(),
+        space: "Required: 3.1 GB. Available: 21.3 GB.".into(),
+        fraction: 0.42,
+        amounts: "12.6 GB of 30.0 GB".into(),
+        archive_left: "Archive remaining: 17.1 GB".into(),
+        ..Default::default()
+    };
+    ui.set_task(TaskView {
+        phase: Phase::Working,
+        rate: "182.4 MB/s, 2 minutes remaining".into(),
+        ..base.clone()
+    });
+    shot(ui.window(), &format!("{tag}-8-task-working"));
+    ui.set_task(TaskView {
+        phase: Phase::Paused,
+        heading: "Extraction paused".into(),
+        message: "Progress is saved. The extraction can be resumed now or later.".into(),
+        ..base.clone()
+    });
+    shot(ui.window(), &format!("{tag}-9-task-paused"));
+    ui.set_plan(PlanView {
+        ready: true,
+        free: "21.3 GB".into(),
+        needed: "30.4 GB".into(),
+        keep: "2.0 GB".into(),
+        short: "11.1 GB".into(),
+        note_solid: true,
+        ..Default::default()
+    });
+    ui.set_task(TaskView {
+        phase: Phase::NoSpace,
+        heading: "Insufficient disk space".into(),
+        can_retry: true,
+        ..base
+    });
+    shot(ui.window(), &format!("{tag}-10-task-no-space"));
+    ui.hide().unwrap();
+}
+
+/// Clicks the control whose accessible label is `label`, after checking it
+/// sits entirely inside the window.
+fn click_labelled(ui: &TaskWindow, label: &str) {
+    let _ = ui.window().take_snapshot().unwrap();
+    let element = ElementHandle::find_by_accessible_label(ui, label)
+        .next()
+        .unwrap_or_else(|| panic!("missing control: {label}"));
+    let p = element.absolute_position();
+    let s = element.size();
+    let window = ui.window().size().to_logical(ui.window().scale_factor());
+    assert!(
+        p.x >= 0.0
+            && p.y >= 0.0
+            && p.x + s.width <= window.width + 0.5
+            && p.y + s.height <= window.height + 0.5,
+        "{label}: position {p:?}, size {s:?}, window {window:?}"
+    );
+    let at = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
+    ui.window()
+        .dispatch_event(WindowEvent::PointerMoved { position: at });
+    ui.window().dispatch_event(WindowEvent::PointerPressed {
+        position: at,
+        button: PointerEventButton::Left,
+    });
+    ui.window().dispatch_event(WindowEvent::PointerReleased {
+        position: at,
+        button: PointerEventButton::Left,
+    });
+}
+
+/// When the reserve is the only thing in the way, the window offers the
+/// largest one that still fits, and the button runs the extraction with it.
+fn reserve_offer_flow(scheme: ColorScheme, tag: &str) {
+    let ui = TaskWindow::new().unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(480.0, 270.0));
+    let clicked = Rc::new(Cell::new(false));
+    let flag = clicked.clone();
+    ui.on_lower_reserve(move || flag.set(true));
+    let base = TaskView {
+        phase: Phase::NoSpace,
+        heading: "Insufficient disk space".into(),
+        message: "Insufficient disk space. 1.4 GB more is required.".into(),
+        can_retry: true,
+        ..Default::default()
+    };
+    ui.set_plan(PlanView {
+        ready: true,
+        free: "1.4 GB".into(),
+        needed: "842.5 MB".into(),
+        keep: "2.0 GB".into(),
+        left: "557.5 MB".into(),
+        ..Default::default()
+    });
+    ui.set_task(TaskView {
+        lower_reserve: true,
+        reserve_amount: "500.0 MB".into(),
+        ..base.clone()
+    });
+    ui.show().unwrap();
+    shot(ui.window(), &format!("{tag}-15-task-lower-reserve"));
+    click_labelled(&ui, "Extract with 500.0 MB reserved");
+    assert!(clicked.get(), "the offer must run the extraction");
+    // Without an offer the button is not there at all.
+    ui.set_task(base);
+    let _ = ui.window().take_snapshot().unwrap();
+    assert!(
+        ElementHandle::find_by_accessible_label(&ui, "Extract with 500.0 MB reserved")
+            .next()
+            .is_none()
+    );
+
+    // The offer speaks the language the rest of the window does.
+    slint::select_bundled_translation("es").unwrap();
+    ui.set_task(TaskView {
+        lower_reserve: true,
+        reserve_amount: "500.0 MB".into(),
+        heading: "Espacio en disco insuficiente".into(),
+        phase: Phase::NoSpace,
+        ..Default::default()
+    });
+    clicked.set(false);
+    shot(ui.window(), &format!("{tag}-16-task-lower-reserve-es"));
+    click_labelled(&ui, "Extraer con 500.0 MB reservados");
+    assert!(clicked.get(), "the translated offer must run it too");
+    slint::select_bundled_translation("en").unwrap();
+    ui.hide().unwrap();
+}
+
+/// A run that stopped at a damaged entry offers to go past it. Removing the
+/// archive's data asks first; a kept archive does not, and a finished run
+/// lists the entries and where the list is.
+fn damaged_offer_flow(scheme: ColorScheme, tag: &str) {
+    let ui = TaskWindow::new().unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(480.0, 270.0));
+    let went = Rc::new(Cell::new(0));
+    let count = went.clone();
+    ui.on_skip_damaged(move || count.set(count.get() + 1));
+    let failed = TaskView {
+        phase: Phase::Failed,
+        heading: "Extraction failed".into(),
+        message: "Progress is saved; the extraction can be resumed.".into(),
+        can_retry: true,
+        damaged_offer: true,
+        damaged_confirm: true,
+        damaged_note: "An entry in the archive is damaged.".into(),
+        ..Default::default()
+    };
+    ui.set_task(failed.clone());
+    ui.show().unwrap();
+    shot(ui.window(), &format!("{tag}-17-task-damaged-offer"));
+    click_labelled(&ui, "Continue past damaged entries");
+    assert_eq!(went.get(), 0, "removing data is asked about first");
+    shot(ui.window(), &format!("{tag}-18-task-damaged-confirm"));
+    // Changing one's mind goes back to the choices.
+    click_labelled(&ui, "Cancel");
+    assert_eq!(went.get(), 0);
+    click_labelled(&ui, "Continue past damaged entries");
+    click_labelled(&ui, "Remove their data and continue");
+    assert_eq!(went.get(), 1);
+
+    // With the archive kept nothing is removed, so there is nothing to ask.
+    ui.set_task(TaskView {
+        damaged_confirm: false,
+        ..failed
+    });
+    click_labelled(&ui, "Continue past damaged entries");
+    assert_eq!(went.get(), 2);
+
+    // The finished run lists what it went past, and where the list is.
+    ui.set_task(TaskView {
+        phase: Phase::Done,
+        heading: "Extraction complete".into(),
+        message: "Extraction complete except for the damaged entries.".into(),
+        can_open_folder: true,
+        damaged_summary: "2 entries are damaged in the archive and were not extracted whole."
+            .into(),
+        damaged_list: "data/a.bin: all 10.0 KB saved as data/a.bin.damaged, but its data does not match its checksum, so part of it is wrong.\ndata/b.bin: lost with nothing saved, since it follows a damaged entry in the same solid block.".into(),
+        damaged_where: "This list is saved in /home/sam/out/zipagent-damaged-entries.txt.".into(),
+        ..Default::default()
+    });
+    shot(ui.window(), &format!("{tag}-19-task-damaged-done"));
+    let _ = ui.window().take_snapshot().unwrap();
+    assert!(
+        ElementHandle::find_by_accessible_label(
+            &ui,
+            "This list is saved in /home/sam/out/zipagent-damaged-entries.txt."
+        )
+        .next()
+        .is_some()
+    );
+
+    // The offer speaks the language of the window.
+    slint::select_bundled_translation("es").unwrap();
+    ui.set_task(TaskView {
+        phase: Phase::Failed,
+        can_retry: true,
+        damaged_offer: true,
+        damaged_confirm: true,
+        ..Default::default()
+    });
+    click_labelled(&ui, "Continuar sin las entradas dañadas");
+    shot(ui.window(), &format!("{tag}-20-task-damaged-confirm-es"));
+    click_labelled(&ui, "Eliminar sus datos y continuar");
+    assert_eq!(went.get(), 3);
+    slint::select_bundled_translation("en").unwrap();
+    ui.hide().unwrap();
+}
+
+fn tree_accessibility_edges(scheme: ColorScheme) {
+    let ui = MainWindow::new().unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.set_screen(Screen::Opened);
+    ui.show().unwrap();
+    // Realize the empty list before sending a key to its FocusScope.
+    let _ = ui.window().take_snapshot().unwrap();
+    for key in [Key::LeftArrow, Key::RightArrow, Key::DownArrow] {
+        ui.window()
+            .dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+    }
+    assert_eq!(ui.get_entries().row_count(), 0);
+    ui.set_entries(
+        Rc::new(slint::VecModel::from(vec![
+            EntryRow {
+                name: "folder".into(),
+                path: "folder".into(),
+                dir: true,
+                ..Default::default()
+            },
+            EntryRow {
+                name: "shortcut".into(),
+                path: "shortcut".into(),
+                size: "translated link text".into(),
+                link: true,
+                ..Default::default()
+            },
+            EntryRow {
+                name: "file".into(),
+                path: "file".into(),
+                size: "link".into(),
+                ..Default::default()
+            },
+        ]))
+        .into(),
+    );
+    // Down on the empty model must not leave a negative selection behind.
+    let folder = ElementHandle::find_by_accessible_label(&ui, "folder")
+        .next()
+        .unwrap();
+    assert_eq!(folder.accessible_item_selected(), Some(true));
+    // Descriptions follow the row kind, even when display text changes.
+    let link = ElementHandle::find_by_accessible_label(&ui, "shortcut")
+        .next()
+        .unwrap();
+    assert_eq!(link.accessible_description().unwrap(), "Link");
+    let file = ElementHandle::find_by_accessible_label(&ui, "file")
+        .next()
+        .unwrap();
+    assert_eq!(file.accessible_description().unwrap(), "File");
+    ui.hide().unwrap();
+}
+
+fn inside_window(ui: &MainWindow, label: &str) -> ElementHandle {
+    let _ = ui.window().take_snapshot().unwrap();
+    let element = ElementHandle::find_by_accessible_label(ui, label)
+        .next()
+        .unwrap_or_else(|| panic!("missing control: {label}"));
+    let p = element.absolute_position();
+    let s = element.size();
+    let window = ui.window().size().to_logical(ui.window().scale_factor());
+    assert!(
+        s.width > 0.0
+            && s.height > 0.0
+            && p.x >= 0.0
+            && p.y >= 0.0
+            && p.x + s.width <= window.width + 0.5
+            && p.y + s.height <= window.height + 0.5,
+        "{label}: position {p:?}, size {s:?}, window {window:?}"
+    );
+    element
+}
+
+/// Presses on the row, moves well past the drag threshold and releases.
+fn drag_row(ui: &MainWindow, label: &str) {
+    let row = inside_window(ui, label);
+    let p = row.absolute_position();
+    let s = row.size();
+    let from = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
+    let to = slint::LogicalPosition::new(from.x + 30.0, from.y);
+    let window = ui.window();
+    window.dispatch_event(WindowEvent::PointerMoved { position: from });
+    window.dispatch_event(WindowEvent::PointerPressed {
+        position: from,
+        button: PointerEventButton::Left,
+    });
+    window.dispatch_event(WindowEvent::PointerMoved { position: to });
+    window.dispatch_event(WindowEvent::PointerReleased {
+        position: to,
+        button: PointerEventButton::Left,
+    });
+}
+
+fn click_control(ui: &MainWindow, label: &str) {
+    let button = inside_window(ui, label);
+    let p = button.absolute_position();
+    let s = button.size();
+    click_at(
+        ui,
+        slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0),
+    );
+}
+
+fn click_at(ui: &MainWindow, position: slint::LogicalPosition) {
+    ui.window()
+        .dispatch_event(WindowEvent::PointerMoved { position });
+    ui.window().dispatch_event(WindowEvent::PointerPressed {
+        position,
+        button: PointerEventButton::Left,
+    });
+    ui.window().dispatch_event(WindowEvent::PointerReleased {
+        position,
+        button: PointerEventButton::Left,
+    });
+}
+
+fn scroll_plan(ui: &MainWindow, pane: &ElementHandle, delta: f32) {
+    let p = pane.absolute_position();
+    let s = pane.size();
+    ui.window().dispatch_event(WindowEvent::PointerMoved {
+        position: slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0),
+    });
+    pane.scroll(0.0, delta);
+    let _ = ui.window().take_snapshot().unwrap();
+}
+
+fn minimum_layout_flow(scheme: ColorScheme, tag: &str) {
+    let ui = MainWindow::new().unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.set_screen(Screen::Opened);
+    ui.set_archive_name("sample.zip".into());
+    ui.set_output("C:/Games/Northwind/destination".into());
+    let plan = PlanView {
+        ready: true,
+        fits: true,
+        free: "40 GB".into(),
+        in_place: "2 GB".into(),
+        normal: "8 GB".into(),
+        keep: "2 GB".into(),
+        after: "38 GB".into(),
+        note_keep: true,
+        ..Default::default()
+    };
+    ui.set_plan(plan.clone());
+    let clicked = Rc::new(Cell::new(false));
+    let tested = clicked.clone();
+    ui.on_test(move || tested.set(true));
+    ui.show().unwrap();
+    for (size, width, height) in [("minimum", 640.0, 440.0), ("normal", 980.0, 660.0)] {
+        ui.window().set_size(LogicalSize::new(width, height));
+        ui.set_task(TaskView::default());
+        ui.set_mode(Mode::Fresh);
+        let blocked = "Insufficient disk space. Free another 3 GB to extract this archive.";
+        ui.set_plan(PlanView {
+            fits: false,
+            free: "1 GB".into(),
+            after: "0 B".into(),
+            refusal: blocked.into(),
+            ..plan.clone()
+        });
+        assert_eq!(
+            inside_window(&ui, "Extract").accessible_enabled(),
+            Some(false)
+        );
+        let pane = ElementHandle::find_by_element_id(&ui, "MainWindow::space-scroll")
+            .next()
+            .unwrap();
+        let verdict = ElementHandle::find_by_accessible_label(&ui, blocked)
+            .next()
+            .expect("the space verdict should be visible without scrolling");
+        let top = verdict.absolute_position().y;
+        let bottom = top + verdict.size().height;
+        let pane_top = pane.absolute_position().y;
+        let pane_bottom = pane_top + pane.size().height;
+        assert!(
+            top >= pane_top - 0.5 && bottom <= pane_bottom + 0.5,
+            "space verdict must be visible without scrolling at {size} size: \
+             verdict {top}..{bottom}, pane {pane_top}..{pane_bottom}"
+        );
+        shot(ui.window(), &format!("{tag}-{size}-blocked"));
+        ui.set_plan(plan.clone());
+        for label in [
+            "Test",
+            "Extract",
+            "Browse…",
+            "Verify archive before extracting",
+            "Remove the archive during extraction",
+        ] {
+            inside_window(&ui, label);
+        }
+        clicked.set(false);
+        click_control(&ui, "Test");
+        assert!(
+            clicked.get(),
+            "the visible Test button must receive a click"
+        );
+        shot(ui.window(), &format!("{tag}-{size}-opened"));
+
+        // A longer plan must stay scrollable without displacing the actions.
+        // The last note is the one to look for: only the visible part of a
+        // scroll view is laid out, and after scrolling to the bottom the
+        // notes above it can be out of view on some platforms.
+        let last_note = "This drive cannot release space inside a file, so the compressed \
+                         archive remains whole until extraction completes.";
+        ui.set_plan(PlanView {
+            note_in_place: "500 MB".into(),
+            note_keep: true,
+            note_solid: true,
+            note_other_drive: true,
+            note_kept_whole: true,
+            ..plan.clone()
+        });
+        inside_window(&ui, "Extract");
+        scroll_plan(&ui, &pane, -10000.0);
+        let note = ElementHandle::find_by_accessible_label(&ui, last_note)
+            .next()
+            .unwrap();
+        shot(ui.window(), &format!("{tag}-{size}-long-plan"));
+        assert!(
+            note.absolute_position().y + note.size().height
+                <= pane.absolute_position().y + pane.size().height + 0.5,
+            "note {:?} {:?}; pane {:?} {:?}",
+            note.absolute_position(),
+            note.size(),
+            pane.absolute_position(),
+            pane.size()
+        );
+        inside_window(&ui, "Test");
+        ui.set_plan(plan.clone());
+        scroll_plan(&ui, &pane, 10000.0);
+        for (mode, labels) in [
+            (Mode::Resume, vec!["Resume extraction", "Restore archive"]),
+            (Mode::Orphan, vec!["Finish"]),
+        ] {
+            ui.set_mode(mode);
+            for label in labels {
+                inside_window(&ui, label);
+            }
+        }
+        ui.set_mode(Mode::Fresh);
+        for (phase, label, can_retry, can_open_folder) in [
+            (Phase::Working, "Pause", false, false),
+            (Phase::Paused, "Resume", false, false),
+            (Phase::Failed, "Retry", true, false),
+            (Phase::NoSpace, "Check again", true, false),
+            (Phase::Done, "Open folder", false, true),
+        ] {
+            ui.set_task(TaskView {
+                phase,
+                can_retry,
+                can_open_folder,
+                heading: "Extraction progress".into(),
+                amounts: "1 GB of 2 GB".into(),
+                rate: "100 MB/s".into(),
+                archive_left: "1 GB remaining".into(),
+                message: "Progress is saved; the extraction can be resumed.".into(),
+                ..Default::default()
+            });
+            inside_window(&ui, label);
+        }
+    }
+    ui.hide().unwrap();
+}
+
+#[cfg(feature = "rar")]
+fn rar_volume_flow(scheme: ColorScheme, tag: &str) {
+    use std::sync::atomic::AtomicBool;
+
+    use zipagent_core::engine::{Outcome, Progress, Run};
+    use zipagent_core::session::Output;
+
+    let encrypted = scheme == ColorScheme::Dark;
+    let source = tempfile::tempdir().unwrap();
+    let first_choice = tempfile::tempdir().unwrap();
+    let second_choice = tempfile::tempdir().unwrap();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../cli/tests/fixtures/rar")
+        .join(if encrypted { "rar5-hp-set" } else { "rar5" });
+    let last_choice = if encrypted {
+        "set.part3.rar"
+    } else {
+        "set.part4.rar"
+    };
+    let mut saved = Vec::new();
+    let control = tempfile::tempdir().unwrap();
+    let expected = control.path().join("expected");
+    for item in std::fs::read_dir(fixture).unwrap() {
+        let item = item.unwrap();
+        let name = item.file_name();
+        let dir = match name.to_str().unwrap() {
+            "set.part2.rar" => first_choice.path(),
+            name if name == last_choice => second_choice.path(),
+            _ => source.path(),
+        };
+        let path = dir.join(&name);
+        let contents = std::fs::read(item.path()).unwrap();
+        std::fs::write(control.path().join(name), &contents).unwrap();
+        std::fs::write(&path, &contents).unwrap();
+        saved.push((path, contents));
+    }
+    let password = encrypted.then_some("secret");
+    let (primary, paths) = session::locate(&control.path().join("set.part1.rar")).unwrap();
+    let State::Fresh(job, out) = session::open(
+        &primary,
+        &paths,
+        Output::Named(expected.clone()),
+        None,
+        true,
+        password,
+        &Default::default(),
+    )
+    .unwrap() else {
+        panic!("expected a fresh control run");
+    };
+    let journal = session::begin(&job, &paths, out, true, None).unwrap();
+    assert!(matches!(
+        Run {
+            job,
+            journal,
+            paths,
+            stop: &AtomicBool::new(false),
+            progress: Progress {
+                on_bytes: Box::new(|_| {}),
+                on_commit: Box::new(|_| {}),
+            },
+            keep_free: 0,
+        }
+        .execute()
+        .unwrap(),
+        Outcome::Finished(_)
+    ));
+
+    fn contents(path: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
+        fn visit(
+            root: &Path,
+            path: &Path,
+            entries: &mut std::collections::BTreeMap<PathBuf, Vec<u8>>,
+        ) {
+            for entry in std::fs::read_dir(path).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    visit(root, &path, entries);
+                } else {
+                    entries.insert(
+                        path.strip_prefix(root).unwrap().to_path_buf(),
+                        std::fs::read(&path).unwrap(),
+                    );
+                }
+            }
+        }
+        let mut entries = std::collections::BTreeMap::new();
+        visit(path, path, &mut entries);
+        entries
+    }
+
+    let expected = contents(&expected);
+    let archive = source.path().join("set.part1.rar");
+    let drops = Drops::default();
+    let ui = main_window::build(None, &drops, Settings::default(), None).unwrap();
+    ui.global::<Palette>().set_color_scheme(scheme);
+    ui.window().set_size(LogicalSize::new(640.0, 440.0));
+
+    let open = || {
+        (drops.on_drop.borrow().as_ref().unwrap())(archive.clone());
+        if encrypted {
+            let weak = ui.as_weak();
+            wait_until("the encrypted RAR password prompt", move || {
+                weak.unwrap().get_password_shown()
+            });
+            ui.invoke_password_ok("secret".into());
+        }
+    };
+    main_window::answer_rar_picker(|_| None);
+    open();
+    let weak = ui.as_weak();
+    wait_until("the cancelled volume picker", move || {
+        weak.unwrap().get_screen() == Screen::Error
+    });
+    assert!(ui.get_error_text().contains("set.part2.rar"));
+
+    let second = first_choice.path().join("set.part2.rar");
+    if !encrypted {
+        let first_pick = second.clone();
+        main_window::answer_rar_picker(move |expected| {
+            // The first pick is right. Give the same file for the next slot.
+            assert!(expected.ends_with("set.part2.rar") || expected.ends_with(last_choice));
+            Some(first_pick.clone())
+        });
+        open();
+        let weak = ui.as_weak();
+        wait_until("the wrong volume selection", move || {
+            weak.unwrap().get_screen() == Screen::Error
+        });
+        assert!(ui.get_error_text().contains(last_choice));
+
+        let wrong_folder = tempfile::tempdir().unwrap();
+        let wrong_volume = wrong_folder.path().join(last_choice);
+        std::fs::copy(&archive, &wrong_volume).unwrap();
+        main_window::answer_rar_picker(move |expected| {
+            assert!(expected.ends_with(last_choice), "the earlier pick was lost");
+            Some(wrong_volume.clone())
+        });
+        open();
+        let weak = ui.as_weak();
+        wait_until("the misnumbered volume selection", move || {
+            weak.unwrap().get_screen() == Screen::Error
+        });
+        assert!(
+            ui.get_error_text().contains("found in position 4"),
+            "{}",
+            ui.get_error_text()
+        );
+    }
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let asked = requests.clone();
+    let last = second_choice.path().join(last_choice);
+    let selected = [second.clone(), last.clone()];
+    main_window::answer_rar_picker(move |expected| {
+        let name = expected.file_name().unwrap().to_str().unwrap();
+        asked.borrow_mut().push(name.to_string());
+        match name {
+            "set.part2.rar" => Some(second.clone()),
+            name if name == last_choice => Some(last.clone()),
+            _ => None,
+        }
+    });
+    open();
+    let weak = ui.as_weak();
+    wait_until("the split RAR preview", move || {
+        let ui = weak.unwrap();
+        matches!(ui.get_screen(), Screen::Opened | Screen::Error) || ui.get_password_shown()
+    });
+    assert_eq!(ui.get_screen(), Screen::Opened, "{}", ui.get_error_text());
+    assert!(
+        !ui.get_password_shown(),
+        "the volume picker should reuse the password"
+    );
+    let expected_picks = if encrypted {
+        vec!["set.part2.rar", last_choice]
+    } else {
+        vec![last_choice]
+    };
+    assert_eq!(*requests.borrow(), expected_picks);
+    assert_eq!(ui.get_mode(), Mode::Fresh);
+    assert!(ui.get_relocated_rar() && !ui.get_kept_only());
+    assert!(
+        ui.get_remove_archive(),
+        "the ordinary extraction default stays enabled"
+    );
+    assert!(ui.get_summary().contains("entries"), "{}", ui.get_summary());
+    assert!(ui.get_entries().iter().any(|row| row.path == "game"));
+    let weak = ui.as_weak();
+    wait_until("the in-place RAR space plan", move || {
+        weak.unwrap().get_plan().ready
+    });
+    assert!(!ui.get_plan().keep_archive && ui.get_plan().fits);
+    assert_ne!(ui.get_plan().in_place, "-");
+    if encrypted {
+        click_control(&ui, "Remove the archive during extraction");
+        let weak = ui.as_weak();
+        wait_until("the kept RAR space plan", move || {
+            weak.unwrap().get_plan().keep_archive
+        });
+    }
+    shot(ui.window(), &format!("{tag}-selected-rar"));
+
+    click_control(&ui, "Test");
+    let weak = ui.as_weak();
+    wait_until("the split RAR test", move || {
+        matches!(weak.unwrap().get_task().phase, Phase::Done | Phase::Failed)
+    });
+    assert_eq!(ui.get_task().phase, Phase::Done, "{:?}", ui.get_task());
+    assert_eq!(
+        requests.borrow().len(),
+        expected_picks.len(),
+        "Test should reuse the selected paths"
+    );
+    assert_eq!(
+        std::fs::read_dir(source.path()).unwrap().count(),
+        if encrypted { 1 } else { 5 }
+    );
+    ui.invoke_back();
+    let output = PathBuf::from(ui.get_output().as_str());
+    click_control(&ui, "Extract");
+    let weak = ui.as_weak();
+    wait_until("the split RAR extraction", move || {
+        matches!(weak.unwrap().get_task().phase, Phase::Done | Phase::Failed)
+    });
+    assert_eq!(ui.get_task().phase, Phase::Done, "{:?}", ui.get_task());
+    assert_eq!(contents(&output), expected);
+    for (path, data) in &saved {
+        if encrypted {
+            assert_eq!(&std::fs::read(path).unwrap(), data, "{}", path.display());
+        } else {
+            assert!(!path.exists(), "{}", path.display());
+            std::fs::write(path, data).unwrap();
+        }
+    }
+
+    let (_, paths) = session::locate(&archive).unwrap();
+    let resume_output = source.path().join("resume");
+    let destination = Output::Named(resume_output.clone());
+    let state = if encrypted {
+        session::open_kept_rar(
+            &paths,
+            &selected,
+            destination,
+            None,
+            password,
+            &Default::default(),
+        )
+    } else {
+        session::open_in_place_rar(
+            &paths,
+            &selected,
+            destination,
+            password,
+            &Default::default(),
+        )
+    };
+    let State::Fresh(job, output) = state.unwrap() else {
+        panic!("expected a fresh RAR run");
+    };
+    let _journal = session::begin(&job, &paths, output, encrypted, None).unwrap();
+    drop(job);
+    ui.hide().unwrap();
+    let moved = tempfile::tempdir().unwrap();
+    let folder = moved.path().to_path_buf();
+    for path in &selected {
+        std::fs::rename(path, folder.join(path.file_name().unwrap())).unwrap();
+    }
+    main_window::answer_rar_picker(move |expected| {
+        assert!(expected.ends_with("set.part2.rar") || expected.ends_with(last_choice));
+        Some(folder.join(expected.file_name().unwrap()))
+    });
+    let reopened = Drops::default();
+    let ui = main_window::build(None, &reopened, Settings::default(), None).unwrap();
+    (reopened.on_drop.borrow().as_ref().unwrap())(archive);
+    if encrypted {
+        let weak = ui.as_weak();
+        wait_until("the RAR resume password prompt", move || {
+            weak.unwrap().get_password_shown()
+        });
+        ui.invoke_password_ok("secret".into());
+    }
+    let weak = ui.as_weak();
+    wait_until("the split RAR resume plan", move || {
+        let ui = weak.unwrap();
+        ui.get_screen() == Screen::Error || (ui.get_mode() == Mode::Resume && ui.get_plan().ready)
+    });
+    assert_eq!(ui.get_screen(), Screen::Opened, "{}", ui.get_error_text());
+    assert_eq!(ui.get_kept_run(), encrypted);
+    assert!(ui.get_plan().fits);
+    click_control(&ui, "Resume extraction");
+    let weak = ui.as_weak();
+    wait_until("the resumed RAR extraction", move || {
+        matches!(weak.unwrap().get_task().phase, Phase::Done | Phase::Failed)
+    });
+    assert_eq!(ui.get_task().phase, Phase::Done, "{:?}", ui.get_task());
+    assert_eq!(contents(&resume_output), expected);
+    assert!(!paths.exists());
+    assert_eq!(
+        std::fs::read_dir(moved.path()).unwrap().count(),
+        if encrypted { selected.len() } else { 0 }
+    );
+    for (path, data) in saved {
+        if encrypted {
+            let path = if selected.contains(&path) {
+                moved.path().join(path.file_name().unwrap())
+            } else {
+                path
+            };
+            assert_eq!(std::fs::read(&path).unwrap(), data, "{}", path.display());
+        } else {
+            assert!(!path.exists(), "{}", path.display());
+        }
+    }
+    ui.hide().unwrap();
+    main_window::answer_rar_picker(|_| None);
+}
+
+#[test]
+fn windows_end_to_end() {
+    let data = tempfile::tempdir().unwrap();
+    let linux = std::env::consts::OS == "linux";
+    if linux {
+        // SAFETY: no other thread exists yet in this one-test binary.
+        unsafe {
+            std::env::set_var("XDG_DATA_HOME", data.path());
+            // The Thunar actions too, never the real user's.
+            std::env::set_var("XDG_CONFIG_HOME", data.path().join("config"));
+            std::env::set_var("XDG_CONFIG_DIRS", data.path().join("system-config"));
+        }
+    }
+    slint::platform::set_platform(Box::new(TestingBackend::new(TestingBackendOptions {
+        mock_time: false,
+        threading: true,
+        renderer_name: Some("software".into()),
+    })))
+    .unwrap();
+    // The windows follow the system language, and these flows read English
+    // labels. Slint registers its bundled catalogs with the first component,
+    // so one has to exist before the language can be pinned.
+    drop(MainWindow::new().unwrap());
+    slint::select_bundled_translation("en").unwrap();
+
+    for (scheme, tag) in [(ColorScheme::Light, "light"), (ColorScheme::Dark, "dark")] {
+        minimum_layout_flow(scheme, tag);
+        main_window_flow(scheme, tag);
+        tree_accessibility_edges(scheme);
+        keep_flow(scheme, tag);
+        selection_flow(scheme, tag);
+        task_window_flow(scheme, tag);
+        reserve_offer_flow(scheme, tag);
+        damaged_offer_flow(scheme, tag);
+        replace_flow(scheme, tag);
+        keep_task_flow(scheme, tag);
+        queue_flow(scheme, tag);
+        task_window_states(scheme, tag);
+        password_flow(scheme, tag);
+        give_back_flow(scheme, tag);
+        give_back_on_screen_flow(scheme, tag);
+        #[cfg(feature = "rar")]
+        rar_volume_flow(scheme, tag);
+        if linux {
+            shell_switch_flow(scheme, tag, data.path());
+        }
+    }
+    close_flow();
+    here_flow();
+    keep_setting_flow();
+    nested_flow();
+    nested_task_window_flow();
+}

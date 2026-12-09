@@ -1,0 +1,15 @@
+{
+  "name": "zipagent",
+  "description": "ZipAgent's agent skill: extract archives on a nearly full disk safely.",
+  "owner": {
+    "name": "Manan",
+    "url": "https://github.com/manan-khanna"
+  },
+  "plugins": [
+    {
+      "name": "zipagent",
+      "source": "./",
+      "description": "Extract ZIP, 7z, RAR and tar archives on a nearly full disk: check the fit first, keep the archive when there is room, and ask before extracting in place."
+    }
+  ]
+}

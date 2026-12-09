@@ -1,0 +1,71 @@
+# Maintainer: Manan <krbavadiya11 at gmail dot com>
+
+# The prebuilt release. The CLI, man page, completions and licenses come from
+# the static musl tarball; the desktop app, its menu entry, icons and
+# AppStream metadata from the .deb, whose app is built on Ubuntu 22.04 and
+# runs on any glibc from 2.35 on. Both files are checked against the
+# .sha256 published next to them on the release page.
+
+pkgname=zipagent-bin
+pkgver=0.1.14
+pkgrel=1
+pkgdesc='Extract huge archives in place, without needing room for both the archive and its contents'
+arch=('x86_64')
+url='https://zipagent.dev'
+# The release build includes UnRAR for RAR support, under its own license.
+license=('MIT OR Apache-2.0' 'LicenseRef-UnRAR')
+depends=('fontconfig' 'glibc' 'hicolor-icon-theme' 'libgcc')
+# The app opens its window through Wayland or X11 and draws with OpenGL or
+# on the CPU. It loads those libraries when it starts rather than linking
+# them, the same set the .deb recommends.
+optdepends=('libxkbcommon: keyboard input in the desktop app'
+            'wayland: desktop app on Wayland'
+            'libxkbcommon-x11: desktop app on X11'
+            'libx11: desktop app on X11'
+            'libxcursor: desktop app on X11'
+            'libxi: desktop app on X11'
+            'libxrandr: desktop app on X11'
+            'libglvnd: OpenGL drawing in the desktop app')
+provides=("zipagent=$pkgver")
+conflicts=('zipagent')
+# Upstream already strips both binaries.
+options=('!strip' '!debug')
+_release="https://github.com/manan-khanna/zipagent/releases/download/v$pkgver"
+# The release file names carry no version, so they are renamed here to keep
+# the download cache from mixing versions up.
+source_x86_64=("$pkgname-$pkgver-x86_64-linux.tar.gz::$_release/zipagent-x86_64-linux.tar.gz"
+               "$pkgname-$pkgver-amd64.deb::$_release/zipagent_amd64.deb")
+sha256sums_x86_64=('20475dc318a501c9e0d7f93a182fd9c4197ab869033382458cb41e105c0713a6'
+                   '9ce71fe5845ea6770dfb7b11b48136de04b6599ee13a2bbfc61553658d2b53b4')
+
+prepare() {
+  # makepkg unpacks the .deb itself; this unpacks the files inside it.
+  mkdir -p deb
+  bsdtar -xf data.tar.xz -C deb
+}
+
+package() {
+  local cli="zipagent-$CARCH-linux"
+  local id=io.github.manankhanna.zipagent
+
+  install -Dm755 "$cli/zipagent" "$pkgdir/usr/bin/zipagent"
+  ln -s zipagent "$pkgdir/usr/bin/hz"
+  install -Dm755 deb/usr/bin/zipagent-gui "$pkgdir/usr/bin/zipagent-gui"
+
+  install -Dm644 "$cli/man/zipagent.1" "$pkgdir/usr/share/man/man1/zipagent.1"
+  ln -s zipagent.1 "$pkgdir/usr/share/man/man1/hz.1"
+
+  install -Dm644 "$cli/completions/zipagent.bash" "$pkgdir/usr/share/bash-completion/completions/zipagent"
+  install -Dm644 "$cli/completions/_zipagent" "$pkgdir/usr/share/zsh/site-functions/_zipagent"
+  install -Dm644 "$cli/completions/zipagent.fish" "$pkgdir/usr/share/fish/vendor_completions.d/zipagent.fish"
+
+  install -Dm644 "deb/usr/share/applications/$id.desktop" -t "$pkgdir/usr/share/applications/"
+  install -Dm644 "deb/usr/share/metainfo/$id.metainfo.xml" -t "$pkgdir/usr/share/metainfo/"
+  local icon
+  for icon in deb/usr/share/icons/hicolor/*/apps/"$id".*; do
+    install -Dm644 "$icon" "$pkgdir/${icon#deb/}"
+  done
+
+  install -Dm644 "$cli/LICENSE-MIT" "$cli/LICENSE-APACHE" "$cli/LICENSE-UNRAR" \
+    -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

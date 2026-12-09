@@ -1,0 +1,2102 @@
+//! What runs on the worker thread: the same steps as `zipagent extract` and
+//! `zipagent test`, reporting through [`Update`]s instead of printing.
+//!
+//! Byte counts go through atomics that the UI samples on a timer, so a fast
+//! extraction never floods the event loop with one message per write.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+use anyhow::{Context, Result, bail};
+use zipagent_core::archive::storage::Reads;
+use zipagent_core::archive::{DamagedData, Kind, PasswordNeeded, WrongPassword};
+use zipagent_core::engine::{self, Job, Outcome, Progress, Run};
+use zipagent_core::journal::{DamagedEntry, Journal, Paths};
+use zipagent_core::session::{self, Output, SpacePlan, State};
+
+use crate::settings::Existing;
+
+#[derive(Default)]
+pub struct Counters {
+    pub done: AtomicU64,
+    pub total: AtomicU64,
+    /// What is left of the archive on disk; zero while only testing.
+    pub archive: AtomicU64,
+    pub stop: AtomicBool,
+    /// How far opening has read through the archive, while checking.
+    pub reading: Arc<Reads>,
+}
+
+impl Counters {
+    pub fn reset(&self) {
+        self.done.store(0, Ordering::Relaxed);
+        self.total.store(0, Ordering::Relaxed);
+        self.archive.store(0, Ordering::Relaxed);
+        self.stop.store(false, Ordering::Relaxed);
+        self.reading.reset();
+    }
+}
+
+/// The files a finished run wrote, made absolute.
+pub type Written = Arc<HashSet<PathBuf>>;
+
+/// No `Debug`: a request can carry a password.
+#[derive(Clone)]
+pub enum Request {
+    Extract {
+        archive: PathBuf,
+        /// [`Output::Default`] keeps what the archive's journal or name
+        /// says. Only a folder the person picked is [`Output::Named`].
+        output: Output,
+        keep_free: u64,
+        verify_first: bool,
+        /// Extract without removing the archive. A half-extracted archive
+        /// goes on the way its journal says, whatever this is.
+        keep_archive: bool,
+        password: Option<String>,
+        /// "Extract here": next to the archive when it has one folder or file
+        /// at its top, in a folder named after it otherwise. `output` is
+        /// then unused.
+        here: bool,
+        /// Files already where entries go: ask, or answer for all of them
+        /// up front as the command line's `--replace` and `--skip-existing`.
+        existing: Existing,
+        /// Only these entries, and everything inside the folders among them,
+        /// which keeps the archive. `None` extracts every entry.
+        only: Option<Vec<PathBuf>>,
+        /// This run is itself one of the archives found inside another, with
+        /// the files that run wrote, which the archive is checked against
+        /// again before it starts. Its output is not scanned again, one
+        /// level only.
+        nested: Option<Written>,
+        /// Missing RAR volumes explicitly located in the main window.
+        selected_rar: Vec<PathBuf>,
+        /// Save what decodes of a damaged entry as `NAME.damaged` and go on
+        /// past it. Never set at the start: the window offers it once a run
+        /// has stopped at a damaged entry, and only after the person has
+        /// confirmed.
+        skip_damaged: bool,
+    },
+    Test {
+        archive: PathBuf,
+        password: Option<String>,
+    },
+    #[cfg(feature = "rar")]
+    TestRar {
+        archive: PathBuf,
+        selected: Vec<PathBuf>,
+        password: Option<String>,
+    },
+    /// Stops for good: turns a half-extracted archive back into a normal one.
+    Restore { archive: PathBuf },
+}
+
+impl Request {
+    pub fn archive(&self) -> &Path {
+        match self {
+            Self::Extract { archive, .. }
+            | Self::Test { archive, .. }
+            | Self::Restore { archive } => archive,
+            #[cfg(feature = "rar")]
+            Self::TestRar { archive, .. } => archive,
+        }
+    }
+
+    pub fn password(&self) -> Option<&str> {
+        match self {
+            Self::Extract { password, .. } | Self::Test { password, .. } => password.as_deref(),
+            #[cfg(feature = "rar")]
+            Self::TestRar { password, .. } => password.as_deref(),
+            Self::Restore { .. } => None,
+        }
+    }
+
+    /// Changes how much free space an extraction leaves untouched. Returns
+    /// false for anything else, which has no reserve to lower.
+    pub fn set_keep_free(&mut self, bytes: u64) -> bool {
+        match self {
+            Self::Extract { keep_free, .. } => {
+                *keep_free = bytes;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Lets the next run go past damaged entries. Returns false for anything
+    /// else, which does not extract.
+    pub fn set_skip_damaged(&mut self) -> bool {
+        match self {
+            Self::Extract { skip_damaged, .. } => {
+                *skip_damaged = true;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether the next run goes past damaged entries.
+    pub fn skips_damaged(&self) -> bool {
+        matches!(
+            self,
+            Self::Extract {
+                skip_damaged: true,
+                ..
+            }
+        )
+    }
+
+    /// Remembers a password that worked, so a rerun after a pause doesn't
+    /// ask again. It lives only in this process.
+    pub fn set_password(&mut self, p: String) {
+        match self {
+            Self::Extract { password, .. } | Self::Test { password, .. } => *password = Some(p),
+            #[cfg(feature = "rar")]
+            Self::TestRar { password, .. } => *password = Some(p),
+            Self::Restore { .. } => {}
+        }
+    }
+}
+
+/// Asks the person for a password; the flag says the last one was wrong.
+/// `None` means they gave up.
+pub type Ask<'a> = &'a mut dyn FnMut(bool) -> Option<String>;
+
+/// Asks the person what to do with these files already in this folder;
+/// `None` means they gave up. The flag says the archive is removed as it is
+/// extracted. Called before anything is touched.
+pub type Confirm<'a> =
+    &'a mut dyn FnMut(&[PathBuf], &Path, bool) -> Option<zipagent_core::replace::Choices>;
+
+pub enum Update {
+    /// Opening the archive and checking the space.
+    Checking,
+    /// A password the person typed opened the archive.
+    Unlocked(String),
+    /// It fits; shown while the run starts.
+    Planned(SpacePlan),
+    NoSpace(SpacePlan),
+    /// Reading every file to check it; nothing is written.
+    Verifying,
+    /// Extraction has started, into this folder, keeping the archive or not.
+    Working {
+        output: PathBuf,
+        keep: bool,
+    },
+    Paused,
+    Extracted {
+        output: PathBuf,
+        keep: bool,
+        /// Only the entries chosen when the run started were extracted,
+        /// whichever way it was resumed.
+        selected: bool,
+        warning: Option<String>,
+        /// Archives among the files this run wrote, to offer extracting
+        /// next. Only what the run itself produced, never a file that was
+        /// already in the destination.
+        nested: Vec<PathBuf>,
+        /// The run resumed, so its entry list held only what was left: the
+        /// offer does not cover files an earlier run extracted.
+        nested_partial: bool,
+        /// The files this run wrote, which each offered archive is checked
+        /// against again when its own job starts.
+        written: Written,
+        /// The entries a run allowed to go past damage saved as far as they
+        /// decoded, and the list of them left in the output folder.
+        damaged: Vec<DamagedEntry>,
+        list: Option<PathBuf>,
+    },
+    Tested(usize),
+    /// The archive is whole again, holding this many entries; the ones
+    /// already extracted stay in the folder. `kept`: it never stopped being
+    /// whole, and only the progress was discarded. `set_aside` replaced
+    /// files could not go back, since what was extracted at their paths is
+    /// no longer in the archive.
+    Restored {
+        entries: usize,
+        output: PathBuf,
+        kept: bool,
+        set_aside: usize,
+    },
+    Failed(Failure),
+}
+
+pub struct Failure {
+    pub message: String,
+    /// A journal exists, so running again continues instead of starting over.
+    pub resumable: bool,
+    /// The person closed the password or replace prompt before anything
+    /// started. The window has its own translated sentence for this one.
+    pub cancelled: bool,
+    /// Files appeared at paths the archive writes after they were listed,
+    /// so no choice covers them. The window has its own translated sentence.
+    pub appeared: bool,
+    /// The run stopped at an entry whose data does not decode, and going
+    /// past it is something the window can offer.
+    pub damaged: bool,
+}
+
+/// Runs a request to the end, a pause or an error. Errors are reported as an
+/// update, never returned, so the UI hears about every way this ends.
+pub fn run(
+    request: &Request,
+    counters: &Arc<Counters>,
+    send: &dyn Fn(Update),
+    ask: Ask,
+    replace: Confirm,
+) {
+    let result = match request {
+        Request::Extract {
+            archive,
+            output,
+            keep_free,
+            verify_first,
+            keep_archive,
+            password,
+            here,
+            existing,
+            only,
+            nested,
+            selected_rar,
+            skip_damaged,
+        } => extract(
+            archive,
+            output.clone(),
+            Choices {
+                keep_free: *keep_free,
+                verify_first: *verify_first,
+                // The entries left out stay in the archive.
+                keep_archive: *keep_archive || only.is_some(),
+                here: *here,
+                existing: *existing,
+                only: only.clone(),
+                nested: nested.clone(),
+                selected_rar,
+                skip_damaged: *skip_damaged,
+            },
+            Secret {
+                password: password.clone(),
+                ask,
+            },
+            replace,
+            counters,
+            send,
+        ),
+        Request::Test { archive, password } => test(
+            archive,
+            Secret {
+                password: password.clone(),
+                ask,
+            },
+            counters,
+            send,
+        ),
+        #[cfg(feature = "rar")]
+        Request::TestRar {
+            archive,
+            selected,
+            password,
+        } => test_rar(archive, selected, password.clone(), ask, counters, send),
+        Request::Restore { archive } => restore(archive, send),
+    };
+    if let Err(e) = result {
+        let resumable = matches!(request, Request::Extract { .. })
+            && session::locate(request.archive()).is_ok_and(|(_, paths)| paths.exists());
+        let cancelled = e.is::<PasswordNeeded>() || e.is::<WrongPassword>();
+        let message = if cancelled {
+            // Only reached when the person closed the password prompt. The
+            // window replaces this with its own translated sentence.
+            String::new()
+        } else {
+            sentence(&format!("{e:#}"))
+        };
+        // Only offered for a run that was not allowed to go past damage and
+        // left a journal to go on from.
+        let damaged =
+            resumable && !request.skips_damaged() && e.chain().any(|c| c.is::<DamagedData>());
+        send(Update::Failed(Failure {
+            message,
+            resumable,
+            cancelled,
+            appeared: false,
+            damaged,
+        }));
+    }
+}
+
+struct Secret<'a> {
+    password: Option<String>,
+    ask: Ask<'a>,
+}
+
+/// `session::open_encrypted`, reporting a password the person typed so a
+/// rerun can use it.
+#[allow(clippy::too_many_arguments)]
+fn open(
+    primary: &Path,
+    paths: &Paths,
+    output: Output,
+    only: Option<&[PathBuf]>,
+    writable: bool,
+    secret: Secret,
+    counters: &Counters,
+    send: &dyn Fn(Update),
+) -> Result<State> {
+    let given = secret.password.clone();
+    let opened = session::open_encrypted(
+        primary,
+        paths,
+        output,
+        only,
+        writable,
+        secret.password,
+        &counters.reading,
+        secret.ask,
+    );
+    // Extraction reads through the same counter; what follows the open is
+    // not part of it.
+    counters.reading.reset();
+    let (state, used) = opened?;
+    if let Some(p) = used
+        && Some(&p) != given.as_ref()
+    {
+        send(Update::Unlocked(p));
+    }
+    Ok(state)
+}
+
+/// What the person chose for an extraction, besides where it goes.
+struct Choices<'a> {
+    keep_free: u64,
+    verify_first: bool,
+    keep_archive: bool,
+    here: bool,
+    existing: Existing,
+    only: Option<Vec<PathBuf>>,
+    nested: Option<Written>,
+    selected_rar: &'a [PathBuf],
+    skip_damaged: bool,
+}
+
+fn extract(
+    archive: &Path,
+    output: Output,
+    choices: Choices<'_>,
+    secret: Secret,
+    replace: Confirm,
+    counters: &Arc<Counters>,
+    send: &dyn Fn(Update),
+) -> Result<()> {
+    let Choices {
+        keep_free,
+        verify_first,
+        keep_archive,
+        here,
+        existing,
+        only,
+        nested: nested_run,
+        selected_rar,
+        skip_damaged,
+    } = choices;
+    // The file was an archive the run wrote whole when the offer was made.
+    // It may have been replaced since, or a part the person had may have
+    // joined its set, so it is checked again before anything is opened. A
+    // paused nested run has its own journal, which the offer would refuse;
+    // the journal then says what the set is.
+    if let Some(written) = &nested_run {
+        let (primary, paths) = session::locate(archive)?;
+        let still = if paths.exists() {
+            zipagent_core::archive::nested_kind(archive).is_some()
+        } else {
+            session::nested_offer(archive, written).is_some_and(|p| p == primary)
+        };
+        if !still {
+            bail!(
+                "'{}' is no longer an archive that can be extracted inside, so it may have \
+                 been replaced. Extract it from its folder instead. Nothing was modified",
+                archive.display()
+            );
+        }
+    }
+    send(Update::Checking);
+    let (primary, paths) = session::locate(archive)?;
+    // Refused before the writable open, which would finish a truncation
+    // the last run left pending.
+    if keep_archive && paths.exists() {
+        session::keeps_archive(&Journal::load(&paths)?.0, true)?;
+    }
+    // "Extract here" opens for the folder named after the archive, the safe
+    // choice, and moves next to the archive once its contents allow.
+    let output = if here { Output::Default } else { output };
+    let kept: Vec<PathBuf>;
+    let mut resumed = false;
+    let opened = if selected_rar.is_empty() || paths.exists() {
+        open(
+            &primary,
+            &paths,
+            output,
+            only.as_deref(),
+            true,
+            secret,
+            counters,
+            send,
+        )
+    } else {
+        #[cfg(feature = "rar")]
+        {
+            let mut password = secret.password;
+            let given = password.clone();
+            let mode = if keep_archive {
+                session::RarOpenMode::Keep
+            } else {
+                session::RarOpenMode::InPlace
+            };
+            let opened = session::open_selected_rar_encrypted(
+                &paths,
+                selected_rar,
+                output,
+                only.as_deref(),
+                mode,
+                &mut password,
+                &counters.reading,
+                secret.ask,
+            );
+            counters.reading.reset();
+            if opened.is_ok()
+                && let Some(password) = password
+                && Some(&password) != given.as_ref()
+            {
+                send(Update::Unlocked(password));
+            }
+            opened
+        }
+        #[cfg(not(feature = "rar"))]
+        bail!("This build does not support RAR archives");
+    }?;
+    let (job, journal) = match opened {
+        State::Orphan(mut journal) => {
+            let done = engine::finish_orphaned(&mut journal, &paths)?;
+            send(Update::Extracted {
+                selected: journal.only.is_some(),
+                output: journal.output,
+                keep: journal.keep,
+                warning: done.warning,
+                nested: Vec::new(),
+                nested_partial: false,
+                written: Arc::default(),
+                damaged: done.damaged,
+                list: done.list,
+            });
+            return Ok(());
+        }
+        State::Resume(mut job, mut journal) => {
+            resumed = true;
+            // The journal remembers the files the person kept or asked to
+            // see beside the archive's copy; neither is the run's.
+            kept = journal
+                .replace
+                .as_ref()
+                .map(|r| r.keep.iter().chain(r.both.iter()).cloned().collect())
+                .unwrap_or_default();
+            let keep = session::keeps_archive(&journal, keep_archive)?;
+            let plan = session::plan(&job, &journal.output, true, keep_free, keep)?;
+            if !plan.fits {
+                send(Update::NoSpace(plan));
+                return Ok(());
+            }
+            send(Update::Planned(plan));
+            // The person confirmed this before the request was made, and a
+            // run that was not asked again stops at damage as before.
+            if skip_damaged {
+                session::skip_damaged(&mut job, &mut journal, &paths)?;
+            }
+            session::clear_uncommitted(&job, &journal.output)?;
+            (job, journal)
+        }
+        State::Fresh(job, out) => {
+            let out = match out.parent() {
+                Some(next_to) if here && session::single_root(&job) => {
+                    session::retarget(&job, next_to)?
+                }
+                _ => out,
+            };
+            if !keep_archive && let Some(why) = job.in_place_refusal() {
+                anyhow::bail!(
+                    "{why}. Turn off \"Remove the archive during extraction\" to extract it and \
+                     keep the archive"
+                );
+            }
+            let found = session::existing(&job, &out)?;
+            let choices = if found.is_empty() {
+                None
+            } else {
+                match existing {
+                    Existing::Ask => {
+                        let Some(c) = replace(&found, &out, !keep_archive) else {
+                            // Closing the prompt is how to change one's mind; the
+                            // window has its own translated sentence for it.
+                            send(Update::Failed(Failure {
+                                message: String::new(),
+                                resumable: false,
+                                cancelled: true,
+                                appeared: false,
+                                damaged: false,
+                            }));
+                            return Ok(());
+                        };
+                        Some(c)
+                    }
+                    Existing::Replace => Some(zipagent_core::replace::Choices::default()),
+                    Existing::Skip => Some(zipagent_core::replace::Choices {
+                        keep: found.clone(),
+                        both: Vec::new(),
+                    }),
+                }
+            };
+            kept = choices
+                .as_ref()
+                .map(|c| c.keep.iter().chain(c.both.iter()).cloned().collect())
+                .unwrap_or_default();
+            let plan = session::plan(&job, &out, false, keep_free, keep_archive)?;
+            if !plan.fits {
+                send(Update::NoSpace(plan));
+                return Ok(());
+            }
+            send(Update::Planned(plan));
+            let sfv = session::check_sfv(&job.storage, &|| counters.stop.load(Ordering::Relaxed));
+            if sfv.is_err() && counters.stop.load(Ordering::Relaxed) {
+                send(Update::Paused);
+                return Ok(());
+            }
+            sfv?;
+            if verify_first {
+                verify(&job, counters, send)
+                    .context("the archive is damaged; no files were extracted")?;
+                if counters.stop.load(Ordering::Relaxed) {
+                    send(Update::Paused);
+                    return Ok(());
+                }
+            }
+            // A file written while the prompt was open or the archive was
+            // verified is at the path of an entry but was never offered. It
+            // is not in any keep choice, so set_aside would move it and
+            // settle would not put it back. Refuse before the journal exists,
+            // while nothing has been moved or extracted.
+            let now = session::existing(&job, &out)?;
+            if now.iter().any(|path| !found.contains(path)) {
+                send(Update::Failed(Failure {
+                    message: String::new(),
+                    resumable: false,
+                    cancelled: false,
+                    appeared: true,
+                    damaged: false,
+                }));
+                return Ok(());
+            }
+            let journal = session::begin(&job, &paths, out, keep_archive, choices.as_ref())?;
+            (job, journal)
+        }
+    };
+
+    // Every file this run may write, before the job moves into the run. A
+    // nested archive is one of these: a folder scan would also find archives
+    // the person already had there.
+    let candidates: Vec<PathBuf> = if nested_run.is_some() {
+        Vec::new()
+    } else {
+        job.units
+            .iter()
+            .flat_map(|u| &u.items)
+            .filter(|i| i.kind == Kind::File)
+            .map(|i| i.path.clone())
+            .collect()
+    };
+    let output = journal.output.clone();
+    let keep = journal.keep;
+    let selected = journal.only.is_some();
+    counters.total.store(journal.total_size, Ordering::Relaxed);
+    counters.done.store(
+        journal.total_size.saturating_sub(job.remaining_size()),
+        Ordering::Relaxed,
+    );
+    // A kept archive never shrinks, so there is nothing to count down.
+    if !keep {
+        counters
+            .archive
+            .store(journal.committed_len, Ordering::Relaxed);
+    }
+    send(Update::Working {
+        output: output.clone(),
+        keep,
+    });
+
+    let (c1, c2) = (counters.clone(), counters.clone());
+    let run = Run {
+        job,
+        journal,
+        paths,
+        stop: &counters.stop,
+        progress: Progress {
+            on_bytes: Box::new(move |n| {
+                c1.done.fetch_add(n, Ordering::Relaxed);
+            }),
+            on_commit: Box::new(move |len| c2.archive.store(len, Ordering::Relaxed)),
+        },
+        keep_free,
+    };
+    match run.execute()? {
+        Outcome::Finished(done) => {
+            counters.archive.store(0, Ordering::Relaxed);
+            let parent_primary = session::locate(archive).ok().map(|(p, _)| p);
+            // A damaged entry is saved as NAME.damaged, so nothing of it is
+            // at its own path.
+            let lost: HashSet<&Path> = done.damaged.iter().map(|d| d.path.as_path()).collect();
+            let written: HashSet<PathBuf> = candidates
+                .iter()
+                .filter(|path| !kept.contains(*path) && !lost.contains(path.as_path()))
+                .filter_map(|path| std::path::absolute(output.join(path)).ok())
+                .collect();
+            let mut seen = HashSet::new();
+            let nested: Vec<PathBuf> = candidates
+                .into_iter()
+                .filter(|path| !kept.contains(path) && !lost.contains(path.as_path()))
+                .filter_map(|path| {
+                    // A split set is one archive, named by its first volume,
+                    // and only when the run wrote all of it; the parent
+                    // archive is never offered back.
+                    let primary = session::nested_offer(&output.join(path), &written)?;
+                    if parent_primary.as_ref() == Some(&primary) || !seen.insert(primary.clone()) {
+                        return None;
+                    }
+                    Some(primary)
+                })
+                .collect();
+            send(Update::Extracted {
+                output,
+                keep,
+                selected,
+                warning: done.warning.clone(),
+                nested_partial: resumed && !nested.is_empty(),
+                nested,
+                written: Arc::new(written),
+                damaged: done.damaged.clone(),
+                list: done.list.clone(),
+            });
+        }
+        Outcome::Paused => send(Update::Paused),
+    }
+    Ok(())
+}
+
+fn test(
+    archive: &Path,
+    secret: Secret,
+    counters: &Arc<Counters>,
+    send: &dyn Fn(Update),
+) -> Result<()> {
+    send(Update::Checking);
+    let (primary, paths) = session::locate(archive)?;
+    let job = match open(
+        &primary,
+        &paths,
+        Output::Default,
+        None,
+        false,
+        secret,
+        counters,
+        send,
+    )? {
+        State::Fresh(job, _) => job,
+        _ => bail!(
+            "this archive is partially extracted and cannot be tested. Resume or restore it first"
+        ),
+    };
+    let sfv = session::check_sfv(&job.storage, &|| counters.stop.load(Ordering::Relaxed));
+    if sfv.is_err() && counters.stop.load(Ordering::Relaxed) {
+        send(Update::Paused);
+        return Ok(());
+    }
+    sfv?;
+    verify(&job, counters, send).context("the archive is damaged")?;
+    send(Update::Tested(job.item_count()));
+    Ok(())
+}
+
+#[cfg(feature = "rar")]
+fn test_rar(
+    archive: &Path,
+    selected: &[PathBuf],
+    mut password: Option<String>,
+    ask: Ask,
+    counters: &Arc<Counters>,
+    send: &dyn Fn(Update),
+) -> Result<()> {
+    send(Update::Checking);
+    let (primary, _) = session::locate(archive)?;
+    let initial = password.clone();
+    let inspection =
+        session::inspect_rar_encrypted(&primary, selected, &mut password, &counters.reading, ask)?;
+    if password != initial
+        && let Some(used) = password
+    {
+        send(Update::Unlocked(used));
+    }
+    let sfv = inspection.check_sfv(&|| counters.stop.load(Ordering::Relaxed));
+    if sfv.is_err() && counters.stop.load(Ordering::Relaxed) {
+        send(Update::Paused);
+        return Ok(());
+    }
+    sfv?;
+    counters
+        .total
+        .store(inspection.output_size(), Ordering::Relaxed);
+    counters.done.store(0, Ordering::Relaxed);
+    send(Update::Verifying);
+    inspection
+        .verify(&|n| {
+            counters.done.fetch_add(n, Ordering::Relaxed);
+        })
+        .context("the archive is damaged")?;
+    send(Update::Tested(inspection.entries().count()));
+    Ok(())
+}
+
+fn restore(archive: &Path, send: &dyn Fn(Update)) -> Result<()> {
+    send(Update::Checking);
+    // As with extracting it: the damaged entries such an extraction went
+    // past, and what is lost of them, are said only on the command line.
+    // This window would show the restore as an ordinary one.
+    if let Ok((_, paths)) = session::locate(archive)
+        && paths.exists()
+        && Journal::load(&paths).is_ok_and(|(journal, _)| journal.skip_damaged)
+    {
+        bail!(
+            "this extraction was continued from the command line with --skip-damaged, which goes \
+             past damaged entries and lists them when it ends. Stop it there, with \
+             `zipagent restore` and the same archive, or complete it with `zipagent extract`. \
+             Nothing was changed here"
+        );
+    }
+    let r = zipagent_core::restore::restore(archive, None)?;
+    send(Update::Restored {
+        entries: r.entries,
+        output: r.output,
+        kept: r.kept,
+        set_aside: r.set_aside,
+    });
+    Ok(())
+}
+
+fn verify(job: &Job, counters: &Arc<Counters>, send: &dyn Fn(Update)) -> Result<()> {
+    counters
+        .total
+        .store(job.remaining_size(), Ordering::Relaxed);
+    counters.done.store(0, Ordering::Relaxed);
+    send(Update::Verifying);
+    job.verify(&|n| {
+        counters.done.fetch_add(n, Ordering::Relaxed);
+    })
+}
+
+/// The engine's errors are written to follow "error:" on a terminal; on
+/// their own they read better as a sentence.
+pub fn sentence(message: &str) -> String {
+    let mut chars = message.trim_end().chars();
+    let mut out: String = match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => return String::new(),
+    };
+    if out.ends_with(|c: char| c.is_alphanumeric() || c == ')') {
+        out.push('.');
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+    use std::sync::Mutex;
+
+    use super::*;
+
+    #[test]
+    fn lowering_the_reserve_leaves_other_requests_alone() {
+        let mut extract = Request::Extract {
+            archive: "/games/game.zip".into(),
+            output: Output::Default,
+            keep_free: 2_000_000_000,
+            verify_first: false,
+            keep_archive: false,
+            password: None,
+            here: false,
+            existing: Existing::Ask,
+            only: None,
+            nested: None,
+            selected_rar: Vec::new(),
+            skip_damaged: false,
+        };
+        assert!(extract.set_keep_free(500_000_000));
+        match extract {
+            Request::Extract { keep_free, .. } => assert_eq!(keep_free, 500_000_000),
+            _ => panic!("still an extraction"),
+        }
+        let mut test = Request::Test {
+            archive: "/games/game.zip".into(),
+            password: None,
+        };
+        assert!(!test.set_keep_free(0));
+    }
+
+    #[test]
+    fn cancelled_sfv_does_not_start_extraction() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = make_zip(dir.path(), None);
+        let before = std::fs::read(&archive).unwrap();
+        // A cancellation must be observed before even a wrong checksum is read.
+        std::fs::write(dir.path().join("game.sfv"), "game.zip 00000000\n").unwrap();
+        let counters = Arc::new(Counters::default());
+        counters.stop.store(true, Ordering::Relaxed);
+        let request = extract(&archive, Some(dir.path().join("out")), false);
+        let updates = collect(&request, &counters);
+        assert_eq!(updates, ["checking", "planned", "paused"]);
+        assert!(!session::locate(&archive).unwrap().1.exists());
+        assert_eq!(std::fs::read(&archive).unwrap(), before);
+        assert!(!dir.path().join("out").exists());
+    }
+
+    #[test]
+    fn cancelled_sfv_test_pauses_without_reporting_failure_or_success() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = make_zip(dir.path(), None);
+        let before = std::fs::read(&archive).unwrap();
+        std::fs::write(dir.path().join("game.sfv"), "game.zip 00000000\n").unwrap();
+        let counters = Arc::new(Counters::default());
+        counters.stop.store(true, Ordering::Relaxed);
+        let request = Request::Test {
+            archive: archive.clone(),
+            password: None,
+        };
+        assert_eq!(collect(&request, &counters), ["checking", "paused"]);
+        assert!(!session::locate(&archive).unwrap().1.exists());
+        assert_eq!(std::fs::read(&archive).unwrap(), before);
+    }
+
+    #[test]
+    fn errors_read_as_sentences() {
+        assert_eq!(sentence("not a zip"), "Not a zip.");
+        assert_eq!(
+            sentence("pick another folder; or not."),
+            "Pick another folder; or not."
+        );
+        assert_eq!(sentence(""), "");
+    }
+
+    fn zip_with(dir: &Path, name: &str, files: &[(&str, &[u8])]) -> PathBuf {
+        let path = dir.join(name);
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        for (file, data) in files {
+            w.start_file(*file, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            w.write_all(data).unwrap();
+        }
+        w.finish().unwrap();
+        path
+    }
+
+    fn inner_zip() -> Vec<u8> {
+        let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        w.start_file("inside.txt", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        w.write_all(b"inside").unwrap();
+        w.finish().unwrap().into_inner()
+    }
+
+    fn person_zip() -> Vec<u8> {
+        let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        w.start_file("mine.txt", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        w.write_all(b"mine").unwrap();
+        w.finish().unwrap().into_inner()
+    }
+
+    /// Only what this run wrote, and only a real archive with an archive
+    /// name: a text file called `.zip` and a real ZIP called `.dat` are not
+    /// offers.
+    #[test]
+    fn a_finished_extraction_reports_the_archives_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        let inner = inner_zip();
+        let archive = zip_with(
+            dir.path(),
+            "game.zip",
+            &[
+                ("inner.zip", &inner),
+                ("notes.zip", b"not an archive"),
+                ("patch.dat", &inner),
+            ],
+        );
+        let out = dir.path().join("out");
+        let request = extract(&archive, Some(out.clone()), false);
+        let counters = Arc::new(Counters::default());
+        let seen = Mutex::new(Vec::new());
+        run(
+            &request,
+            &counters,
+            &|u| seen.lock().unwrap().push(u),
+            &mut |_| None,
+            &mut |_, _, _| panic!("nothing is replaced in a fresh folder"),
+        );
+        let nested = seen
+            .into_inner()
+            .unwrap()
+            .into_iter()
+            .find_map(|u| match u {
+                Update::Extracted { nested, .. } => Some(nested),
+                _ => None,
+            })
+            .expect("the extraction finished");
+        assert_eq!(nested, [out.join("inner.zip")]);
+    }
+
+    /// Keep both leaves the person's file at the entry path and renames the
+    /// run's copy beside it. The offer must follow the run's copy, not the
+    /// person's file, so the entry path is not offered.
+    #[test]
+    fn a_kept_both_file_is_not_offered_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        let inner = inner_zip();
+        let archive = zip_with(dir.path(), "game.zip", &[("inner.zip", &inner)]);
+        let out = dir.path().join("out");
+        std::fs::create_dir(&out).unwrap();
+        let person = person_zip();
+        std::fs::write(out.join("inner.zip"), &person).unwrap();
+
+        let request = extract(&archive, Some(out.clone()), false);
+        let counters = Arc::new(Counters::default());
+        let seen = Mutex::new(Vec::new());
+        run(
+            &request,
+            &counters,
+            &|u| seen.lock().unwrap().push(u),
+            &mut |_| None,
+            &mut |found, _, _| {
+                Some(zipagent_core::replace::Choices {
+                    both: found.to_vec(),
+                    ..Default::default()
+                })
+            },
+        );
+        let nested = seen
+            .into_inner()
+            .unwrap()
+            .into_iter()
+            .find_map(|u| match u {
+                Update::Extracted { nested, .. } => Some(nested),
+                _ => None,
+            })
+            .expect("the extraction finished");
+        assert!(nested.is_empty(), "the person's file is not offered");
+        assert_eq!(std::fs::read(out.join("inner.zip")).unwrap(), person);
+    }
+
+    /// A resumed run only knows the entries it still had, so the offer is
+    /// marked partial; the archive left in the output is still offered.
+    #[test]
+    fn a_resumed_run_offers_the_remaining_archives_as_partial() {
+        let dir = tempfile::tempdir().unwrap();
+        let inner = inner_zip();
+        let archive = zip_with(
+            dir.path(),
+            "game.zip",
+            &[("inner.zip", &inner), ("data/big.bin", &vec![7u8; 200_000])],
+        );
+        let out = dir.path().join("out");
+        let request = extract(&archive, Some(out.clone()), false);
+        let counters = Arc::new(Counters::default());
+        counters.stop.store(true, Ordering::Relaxed);
+        run(
+            &request,
+            &counters,
+            &|_| {},
+            &mut |_| None,
+            &mut |_, _, _| panic!("nothing is replaced in a fresh folder"),
+        );
+
+        counters.reset();
+        let updates = Mutex::new(Vec::new());
+        run(
+            &request,
+            &counters,
+            &|u| updates.lock().unwrap().push(u),
+            &mut |_| None,
+            &mut |_, _, _| panic!("nothing is replaced in a fresh folder"),
+        );
+        let (nested, partial) = updates
+            .into_inner()
+            .unwrap()
+            .into_iter()
+            .find_map(|u| match u {
+                Update::Extracted {
+                    nested,
+                    nested_partial,
+                    ..
+                } => Some((nested, nested_partial)),
+                _ => None,
+            })
+            .expect("the resumed extraction finished");
+        assert_eq!(nested, [out.join("inner.zip")]);
+        assert!(partial, "an earlier run may have left more");
+    }
+
+    /// A resume reads the replace choices from the journal: the person's
+    /// kept file at a nested archive's path is still not the run's.
+    #[test]
+    fn a_resumed_run_remembers_the_file_it_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let inner = inner_zip();
+        let archive = zip_with(
+            dir.path(),
+            "game.zip",
+            &[("inner.zip", &inner), ("data/big.bin", &vec![7u8; 200_000])],
+        );
+        let out = dir.path().join("out");
+        std::fs::create_dir(&out).unwrap();
+        let person = person_zip();
+        std::fs::write(out.join("inner.zip"), &person).unwrap();
+        let request = extract(&archive, Some(out.clone()), false);
+        let counters = Arc::new(Counters::default());
+        counters.stop.store(true, Ordering::Relaxed);
+        run(
+            &request,
+            &counters,
+            &|_| {},
+            &mut |_| None,
+            &mut |found, _, _| {
+                Some(zipagent_core::replace::Choices {
+                    keep: found.to_vec(),
+                    ..Default::default()
+                })
+            },
+        );
+
+        counters.reset();
+        let updates = Mutex::new(Vec::new());
+        run(
+            &request,
+            &counters,
+            &|u| updates.lock().unwrap().push(u),
+            &mut |_| None,
+            &mut |_, _, _| panic!("the journal decides"),
+        );
+        let nested = updates
+            .into_inner()
+            .unwrap()
+            .into_iter()
+            .find_map(|u| match u {
+                Update::Extracted { nested, .. } => Some(nested),
+                _ => None,
+            })
+            .expect("the resumed extraction finished");
+        assert!(nested.is_empty(), "the person's file is not offered");
+        assert_eq!(std::fs::read(out.join("inner.zip")).unwrap(), person);
+    }
+
+    /// The person's own file at a nested archive's path is not this run's,
+    /// so replacing it with Skip must not offer it as if it were.
+    #[test]
+    fn a_skipped_file_is_not_offered_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        let inner = inner_zip();
+        let archive = zip_with(dir.path(), "game.zip", &[("inner.zip", &inner)]);
+        let out = dir.path().join("out");
+        std::fs::create_dir(&out).unwrap();
+        let person = person_zip();
+        std::fs::write(out.join("inner.zip"), &person).unwrap();
+
+        let request = extract(&archive, Some(out.clone()), false);
+        let counters = Arc::new(Counters::default());
+        let seen = Mutex::new(Vec::new());
+        run(
+            &request,
+            &counters,
+            &|u| seen.lock().unwrap().push(u),
+            &mut |_| None,
+            &mut |found, _, _| {
+                Some(zipagent_core::replace::Choices {
+                    keep: found.to_vec(),
+                    ..Default::default()
+                })
+            },
+        );
+        let nested = seen
+            .into_inner()
+            .unwrap()
+            .into_iter()
+            .find_map(|u| match u {
+                Update::Extracted { nested, .. } => Some(nested),
+                _ => None,
+            })
+            .expect("the extraction finished");
+        assert!(nested.is_empty(), "the person's file is not offered");
+        assert_eq!(std::fs::read(out.join("inner.zip")).unwrap(), person);
+    }
+
+    /// A `.zip` this run wrote next to the person's own `.z01` names a split
+    /// set whose first part is theirs. Extracting it in place would remove
+    /// their file, so it is not offered.
+    #[test]
+    fn a_set_whose_first_part_was_already_there_is_not_offered_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("out");
+        std::fs::create_dir(&out).unwrap();
+        let theirs = b"the first part of someone else's set".to_vec();
+        std::fs::write(out.join("set.z01"), &theirs).unwrap();
+
+        let inner = inner_zip();
+        let archive = zip_with(dir.path(), "game.zip", &[("set.zip", &inner)]);
+        let request = extract(&archive, Some(out.clone()), false);
+        let counters = Arc::new(Counters::default());
+        let seen = Mutex::new(Vec::new());
+        run(
+            &request,
+            &counters,
+            &|u| seen.lock().unwrap().push(u),
+            &mut |_| None,
+            &mut |_, _, _| panic!("nothing is replaced in a fresh folder"),
+        );
+        let nested = seen
+            .into_inner()
+            .unwrap()
+            .into_iter()
+            .find_map(|u| match u {
+                Update::Extracted { nested, .. } => Some(nested),
+                _ => None,
+            })
+            .expect("the extraction finished");
+        assert!(nested.is_empty(), "the person's set is not offered");
+        assert_eq!(std::fs::read(out.join("set.z01")).unwrap(), theirs);
+        assert_eq!(std::fs::read(out.join("set.zip")).unwrap(), inner);
+    }
+
+    /// [`inner_zip`] as a native split ZIP laid out the way `zip -s` starts
+    /// one: the split marker and every entry in `set.z01`, and the index
+    /// alone in `set.zip`, the second and last disk.
+    fn split_inner() -> [(&'static str, Vec<u8>); 2] {
+        let zip = inner_zip();
+        let short = |b: &[u8], i: usize| usize::from(u16::from_le_bytes([b[i], b[i + 1]]));
+        let word = |b: &[u8], i: usize| u32::from_le_bytes(b[i..i + 4].try_into().unwrap());
+        let eocd = zip.len() - 22;
+        let count = short(&zip, eocd + 10);
+        let cd_len = word(&zip, eocd + 12);
+        let cd_at = word(&zip, eocd + 16) as usize;
+        let mut first = b"PK\x07\x08".to_vec();
+        first.extend_from_slice(&zip[..cd_at]);
+        let mut index = zip[cd_at..cd_at + cd_len as usize].to_vec();
+        let mut at = 0;
+        for _ in 0..count {
+            // Every entry is on disk 0, behind the marker.
+            let offset = word(&index, at + 42) + 4;
+            index[at + 42..at + 46].copy_from_slice(&offset.to_le_bytes());
+            at += 46 + short(&index, at + 28) + short(&index, at + 30) + short(&index, at + 32);
+        }
+        let count = u16::try_from(count).unwrap();
+        // The end record: this is disk 1, the index starts on it, and it
+        // holds every record.
+        index.extend_from_slice(b"PK\x05\x06");
+        for field in [1u16, 1, count, count] {
+            index.extend_from_slice(&field.to_le_bytes());
+        }
+        index.extend_from_slice(&cd_len.to_le_bytes());
+        index.extend_from_slice(&0u32.to_le_bytes());
+        index.extend_from_slice(&0u16.to_le_bytes());
+        [("set.z01", first), ("set.zip", index)]
+    }
+
+    /// What a finished extraction offers to extract inside, and the files it
+    /// wrote, keeping the person's file at every path the run finds taken
+    /// when `keep` is set.
+    fn offered(request: &Request, keep: bool) -> (Vec<PathBuf>, Written) {
+        let counters = Arc::new(Counters::default());
+        let seen = Mutex::new(Vec::new());
+        run(
+            request,
+            &counters,
+            &|u| seen.lock().unwrap().push(u),
+            &mut |_| None,
+            &mut |found, _, _| {
+                assert!(keep, "nothing is replaced in a fresh folder");
+                Some(zipagent_core::replace::Choices {
+                    keep: found.to_vec(),
+                    ..Default::default()
+                })
+            },
+        );
+        seen.into_inner()
+            .unwrap()
+            .into_iter()
+            .find_map(|u| match u {
+                Update::Extracted {
+                    nested, written, ..
+                } => Some((nested, written)),
+                _ => None,
+            })
+            .expect("the extraction finished")
+    }
+
+    /// Every one of `files` is in `dir` as it was written.
+    fn assert_files(dir: &Path, files: &[(&str, &[u8])]) {
+        for (name, bytes) in files {
+            assert_eq!(std::fs::read(dir.join(name)).unwrap(), *bytes, "{name}");
+        }
+    }
+
+    /// A native split ZIP the run wrote whole is one archive, offered by its
+    /// `.z01`, whose split marker is no ZIP signature, and extracted as a
+    /// set: every segment is gone afterwards.
+    #[test]
+    fn a_split_zip_inside_is_offered_once_and_extracted_as_a_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let [(z01, first), (zip, last)] = split_inner();
+        let archive = zip_with(dir.path(), "game.zip", &[(z01, &first), (zip, &last)]);
+        let out = dir.path().join("out");
+        let (nested, written) = offered(&extract(&archive, Some(out.clone()), false), false);
+        assert_eq!(nested, [out.join("set.z01")]);
+
+        let (_, request) = crate::task_window::nested_job(&nested[0], written, false, 0, false);
+        let counters = Arc::new(Counters::default());
+        let updates = collect(&request, &counters);
+        assert_eq!(
+            std::fs::read(out.join("set/inside.txt")).unwrap(),
+            b"inside",
+            "{updates:?}"
+        );
+        assert!(
+            !out.join(z01).exists() && !out.join(zip).exists(),
+            "every segment is removed in place"
+        );
+    }
+
+    /// The set was the run's when it was offered. A segment the person puts
+    /// next to it before the job starts would be removed with it, so the job
+    /// refuses the set and changes nothing.
+    #[test]
+    fn a_split_zip_that_gains_a_segment_before_its_job_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let [(z01, first), (zip, last)] = split_inner();
+        let archive = zip_with(dir.path(), "game.zip", &[(z01, &first), (zip, &last)]);
+        let out = dir.path().join("out");
+        let (nested, written) = offered(&extract(&archive, Some(out.clone()), false), false);
+        assert_eq!(nested, [out.join("set.z01")]);
+        let theirs: &[u8] = b"the person's own second segment";
+        std::fs::write(out.join("set.z02"), theirs).unwrap();
+
+        let (_, request) = crate::task_window::nested_job(&nested[0], written, false, 0, false);
+        let counters = Arc::new(Counters::default());
+        let updates = collect(&request, &counters);
+        assert_eq!(updates.len(), 1, "{updates:?}");
+        assert!(updates[0].contains("no longer an archive"), "{updates:?}");
+        assert_files(&out, &[(z01, &first), ("set.z02", theirs), (zip, &last)]);
+        assert!(!out.join("set").exists(), "nothing was extracted");
+    }
+
+    /// A segment the person had, kept in place of the run's copy, would be
+    /// removed with the set, so the set is not offered.
+    #[test]
+    fn a_split_zip_with_a_kept_segment_is_not_offered_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        let [(z01, first), (zip, last)] = split_inner();
+        let archive = zip_with(dir.path(), "game.zip", &[(z01, &first), (zip, &last)]);
+        let out = dir.path().join("out");
+        std::fs::create_dir(&out).unwrap();
+        let mut theirs = last.clone();
+        theirs.extend_from_slice(b"the person's copy");
+        std::fs::write(out.join(zip), &theirs).unwrap();
+
+        let (nested, _) = offered(&extract(&archive, Some(out.clone()), false), true);
+        assert!(nested.is_empty(), "the person's segment is not offered");
+        assert_files(&out, &[(z01, &first), (zip, &theirs)]);
+    }
+
+    /// A `.zip` the run wrote that is a ZIP on its own still names the set
+    /// of the person's `.z01` next to it, which is not offered.
+    #[test]
+    fn a_split_zip_whose_first_segment_is_the_persons_is_not_offered_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        let [(z01, first), (zip, _)] = split_inner();
+        let out = dir.path().join("out");
+        std::fs::create_dir(&out).unwrap();
+        std::fs::write(out.join(z01), &first).unwrap();
+        let inner = inner_zip();
+        let archive = zip_with(dir.path(), "game.zip", &[(zip, &inner)]);
+
+        let (nested, _) = offered(&extract(&archive, Some(out.clone()), false), false);
+        assert!(nested.is_empty(), "the person's set is not offered");
+        assert_files(&out, &[(z01, &first), (zip, &inner)]);
+    }
+
+    /// The person's own `.z02` between the run's `.z01` and `.zip` makes the
+    /// set partly theirs, so it is not offered.
+    #[test]
+    fn a_split_zip_with_the_persons_middle_segment_is_not_offered_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        let [(z01, first), (zip, last)] = split_inner();
+        let out = dir.path().join("out");
+        std::fs::create_dir(&out).unwrap();
+        let theirs: &[u8] = b"the person's own second segment";
+        std::fs::write(out.join("set.z02"), theirs).unwrap();
+        let archive = zip_with(dir.path(), "game.zip", &[(z01, &first), (zip, &last)]);
+
+        let (nested, _) = offered(&extract(&archive, Some(out.clone()), false), false);
+        assert!(
+            nested.is_empty(),
+            "a set partly the person's is not offered"
+        );
+        assert_files(&out, &[(z01, &first), ("set.z02", theirs), (zip, &last)]);
+    }
+
+    /// `.z01`, `.z03` and `.zip` are a set with a segment missing, not a set
+    /// of three, so it is not offered.
+    #[test]
+    fn a_split_zip_missing_a_middle_segment_is_not_offered_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        let [(z01, first), (zip, last)] = split_inner();
+        let third: &[u8] = b"the third segment";
+        let archive = zip_with(
+            dir.path(),
+            "game.zip",
+            &[(z01, &first), ("set.z03", third), (zip, &last)],
+        );
+        let out = dir.path().join("out");
+        let (nested, _) = offered(&extract(&archive, Some(out.clone()), false), false);
+        assert!(nested.is_empty(), "a set with a hole is not offered");
+        assert_files(&out, &[(z01, &first), ("set.z03", third), (zip, &last)]);
+    }
+
+    /// A `.z01` without its `.zip`, which holds the index, is no set.
+    #[test]
+    fn a_split_zip_first_segment_alone_is_not_offered_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        let [(z01, first), _] = split_inner();
+        let archive = zip_with(dir.path(), "game.zip", &[(z01, &first)]);
+        let out = dir.path().join("out");
+        let (nested, _) = offered(&extract(&archive, Some(out.clone()), false), false);
+        assert!(nested.is_empty(), "a lone first segment is not offered");
+        assert_files(&out, &[(z01, &first)]);
+    }
+
+    /// An archive with progress files next to it would resume from what they
+    /// say, so neither a set nor a single archive with them is offered. An
+    /// archive can't carry such files itself (it is refused), so they are
+    /// already in the destination here.
+    #[test]
+    fn an_archive_with_progress_files_next_to_it_is_not_offered() {
+        let dir = tempfile::tempdir().unwrap();
+        let [(z01, first), (zip, last)] = split_inner();
+        let inner = inner_zip();
+        let journal: &[u8] = b"{}";
+        let out = dir.path().join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        let planted: [(&str, &[u8]); 2] =
+            [("set.z01.zipagent", journal), ("foo.zip.zipagent", journal)];
+        for (name, bytes) in planted {
+            std::fs::write(out.join(name), bytes).unwrap();
+        }
+        let files: [(&str, &[u8]); 3] = [(z01, &first), (zip, &last), ("foo.zip", &inner)];
+        let archive = zip_with(dir.path(), "game.zip", &files);
+        let (nested, _) = offered(&extract(&archive, Some(out.clone()), false), false);
+        assert!(nested.is_empty(), "{nested:?}");
+        assert_files(&out, &files);
+        assert_files(&out, &planted);
+    }
+
+    /// The file was an archive when it was offered. If it is replaced before
+    /// the nested job starts, the job refuses it rather than opening the new
+    /// file.
+    #[test]
+    fn a_nested_archive_replaced_before_it_starts_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("inner.zip");
+        let replaced = b"no longer an archive".to_vec();
+        std::fs::write(&path, &replaced).unwrap();
+        let mut request = extract(&path, Some(dir.path().join("out")), false);
+        if let Request::Extract { nested, .. } = &mut request {
+            *nested = Some(Arc::default());
+        }
+        let counters = Arc::new(Counters::default());
+        let updates = collect(&request, &counters);
+        assert_eq!(updates.len(), 1, "{updates:?}");
+        assert!(updates[0].contains("no longer an archive"), "{updates:?}");
+        assert_eq!(std::fs::read(&path).unwrap(), replaced);
+    }
+
+    fn make_zip(dir: &Path, password: Option<&str>) -> PathBuf {
+        let path = dir.join("game.zip");
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        let mut opts = zip::write::SimpleFileOptions::default();
+        if let Some(p) = password {
+            opts = opts.with_aes_encryption(zip::AesMode::Aes256, p);
+        }
+        w.add_directory("data/", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        for i in 0..20 {
+            w.start_file(format!("data/file{i}.bin"), opts).unwrap();
+            w.write_all(&vec![i as u8; 10_000 + i * 100]).unwrap();
+        }
+        w.finish().unwrap();
+        path
+    }
+
+    fn name(u: Update) -> String {
+        match u {
+            Update::Checking => "checking".to_string(),
+            Update::Unlocked(p) => format!("unlocked {p}"),
+            Update::Planned(_) => "planned".to_string(),
+            Update::NoSpace(_) => "no space".to_string(),
+            Update::Verifying => "verifying".to_string(),
+            Update::Working { keep: false, .. } => "working".to_string(),
+            Update::Working { keep: true, .. } => "working, keeping the archive".to_string(),
+            Update::Paused => "paused".to_string(),
+            Update::Extracted { keep: false, .. } => "extracted".to_string(),
+            Update::Extracted { keep: true, .. } => "extracted, archive kept".to_string(),
+            Update::Tested(n) => format!("tested {n}"),
+            Update::Restored {
+                entries,
+                kept: false,
+                set_aside: 0,
+                ..
+            } => format!("restored {entries}"),
+            Update::Restored {
+                entries,
+                kept: false,
+                set_aside,
+                ..
+            } => format!("restored {entries}, {set_aside} set aside"),
+            Update::Restored { kept: true, .. } => "progress discarded".to_string(),
+            Update::Failed(f) if f.cancelled => "failed: cancelled".to_string(),
+            Update::Failed(f) if f.appeared => "failed: appeared".to_string(),
+            Update::Failed(f) => format!("failed: {}", f.message),
+        }
+    }
+
+    #[test]
+    fn a_paused_run_gives_the_archive_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = make_zip(dir.path(), None);
+        let counters = Arc::new(Counters::default());
+        // Paused before the first batch: the journal exists, so the archive
+        // counts as half extracted.
+        let request = extract(&archive, Some(dir.path().join("out")), false);
+        counters.stop.store(true, Ordering::Relaxed);
+        collect(&request, &counters);
+        assert!(session::locate(&archive).unwrap().1.exists());
+
+        let restore = Request::Restore {
+            archive: archive.clone(),
+        };
+        assert_eq!(collect(&restore, &counters), ["checking", "restored 21"]);
+        assert!(!session::locate(&archive).unwrap().1.exists());
+        // A normal archive again: testing it needs no journal.
+        counters.reset();
+        let test = Request::Test {
+            archive,
+            password: None,
+        };
+        assert_eq!(
+            collect(&test, &counters),
+            ["checking", "verifying", "tested 21"]
+        );
+    }
+
+    /// Runs `request`, answering password prompts from `answers` in order
+    /// and recording whether each prompt said the last one was wrong.
+    fn collect_asking(
+        request: &Request,
+        counters: &Arc<Counters>,
+        answers: &[Option<&str>],
+    ) -> (Vec<String>, Vec<bool>) {
+        let seen = Mutex::new(Vec::new());
+        let mut asked = Vec::new();
+        let mut answers = answers.iter();
+        run(
+            request,
+            counters,
+            &|u| seen.lock().unwrap().push(name(u)),
+            &mut |wrong| {
+                asked.push(wrong);
+                answers.next().copied().flatten().map(str::to_string)
+            },
+            &mut |found, _, _| panic!("asked to replace {} files", found.len()),
+        );
+        (seen.into_inner().unwrap(), asked)
+    }
+
+    /// Runs `request`, answering the replace prompt with `yes` and recording
+    /// how many files each prompt counted.
+    fn collect_replacing(
+        request: &Request,
+        counters: &Arc<Counters>,
+        yes: bool,
+    ) -> (Vec<String>, Vec<usize>) {
+        let seen = Mutex::new(Vec::new());
+        let mut asked = Vec::new();
+        run(
+            request,
+            counters,
+            &|u| seen.lock().unwrap().push(name(u)),
+            &mut |_| None,
+            &mut |found, _, _| {
+                asked.push(found.len());
+                yes.then(Default::default)
+            },
+        );
+        (seen.into_inner().unwrap(), asked)
+    }
+
+    fn collect(request: &Request, counters: &Arc<Counters>) -> Vec<String> {
+        let (updates, asked) = collect_asking(request, counters, &[]);
+        assert!(asked.is_empty(), "a plain archive never asks");
+        updates
+    }
+
+    fn extract(archive: &Path, out: Option<PathBuf>, verify_first: bool) -> Request {
+        Request::Extract {
+            archive: archive.to_path_buf(),
+            output: out.map_or(Output::Default, Output::Named),
+            keep_free: 0,
+            verify_first,
+            keep_archive: false,
+            password: None,
+            here: false,
+            existing: Existing::Ask,
+            only: None,
+            nested: None,
+            selected_rar: Vec::new(),
+            skip_damaged: false,
+        }
+    }
+
+    fn keep(archive: &Path, out: Option<PathBuf>) -> Request {
+        Request::Extract {
+            archive: archive.to_path_buf(),
+            output: out.map_or(Output::Default, Output::Named),
+            keep_free: 0,
+            verify_first: false,
+            keep_archive: true,
+            password: None,
+            here: false,
+            existing: Existing::Ask,
+            only: None,
+            nested: None,
+            selected_rar: Vec::new(),
+            skip_damaged: false,
+        }
+    }
+
+    /// Keeping the archive goes through the same steps, pauses and resumes
+    /// the same way, and leaves the archive exactly as it was.
+    #[test]
+    fn a_kept_archive_pauses_resumes_and_stays_as_it_was() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = make_zip(dir.path(), None);
+        let before = std::fs::read(&archive).unwrap();
+        let out = dir.path().join("out");
+        let counters = Arc::new(Counters::default());
+
+        counters.stop.store(true, Ordering::Relaxed);
+        assert_eq!(
+            collect(&keep(&archive, Some(out.clone())), &counters),
+            [
+                "checking",
+                "planned",
+                "working, keeping the archive",
+                "paused"
+            ]
+        );
+        assert!(session::locate(&archive).unwrap().1.exists());
+
+        // Resumed without asking to keep it: the journal decides.
+        counters.reset();
+        assert_eq!(
+            collect(&extract(&archive, None, false), &counters),
+            [
+                "checking",
+                "planned",
+                "working, keeping the archive",
+                "extracted, archive kept"
+            ]
+        );
+        assert_eq!(std::fs::read(&archive).unwrap(), before);
+        assert_eq!(counters.archive.load(Ordering::Relaxed), 0);
+        assert_eq!(std::fs::read_dir(out.join("data")).unwrap().count(), 20);
+        assert!(!session::locate(&archive).unwrap().1.exists());
+    }
+
+    /// An extraction that a command line run allowed to go past damaged
+    /// entries is finished here like any other: this window shows the list
+    /// of what was damaged, and with none met it ends as an ordinary run.
+    #[test]
+    fn an_extraction_that_goes_past_damage_is_finished_here() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = make_zip(dir.path(), None);
+        let out = dir.path().join("out");
+        let counters = Arc::new(Counters::default());
+
+        counters.stop.store(true, Ordering::Relaxed);
+        let paused = collect(&keep(&archive, Some(out.clone())), &counters);
+        assert_eq!(paused.last().map(String::as_str), Some("paused"));
+        let (primary, paths) = session::locate(&archive).unwrap();
+        {
+            let reads = Arc::default();
+            let opened = session::open(&primary, &paths, Output::Default, None, true, None, &reads);
+            let State::Resume(mut job, mut journal) = opened.unwrap() else {
+                panic!("a paused extraction resumes");
+            };
+            session::skip_damaged(&mut job, &mut journal, &paths).unwrap();
+        }
+
+        counters.reset();
+        let updates = collect(&extract(&archive, None, false), &counters);
+        assert_eq!(
+            updates.last().map(String::as_str),
+            Some("extracted, archive kept"),
+            "{updates:?}"
+        );
+        assert!(!paths.exists());
+    }
+
+    /// A stored entry with one flipped byte, which fails its checksum.
+    fn make_damaged_zip(dir: &Path) -> PathBuf {
+        let path = dir.join("game.zip");
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        let opts = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        for i in 0..20 {
+            w.start_file(format!("data/file{i}.bin"), opts).unwrap();
+            w.write_all(&vec![i as u8; 10_000 + i * 100]).unwrap();
+        }
+        w.finish().unwrap();
+        let mut bytes = std::fs::read(&path).unwrap();
+        let run = vec![7u8; 200];
+        let at = bytes.windows(200).position(|w| w == run).unwrap();
+        bytes[at + 100] ^= 0xff;
+        std::fs::write(&path, bytes).unwrap();
+        path
+    }
+
+    /// A run that meets a damaged entry stops and offers to go past it. The
+    /// offered run saves what decoded as NAME.damaged, extracts the rest,
+    /// and reports the entry with the list's place in the output folder.
+    #[test]
+    fn a_damaged_entry_is_offered_and_then_gone_past() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = make_damaged_zip(dir.path());
+        let out = dir.path().join("out");
+        let counters = Arc::new(Counters::default());
+        let mut request = extract(&archive, Some(out.clone()), false);
+
+        let seen = Mutex::new(Vec::new());
+        let go = |request: &Request, counters: &Arc<Counters>| {
+            seen.lock().unwrap().clear();
+            run(
+                request,
+                counters,
+                &|u| seen.lock().unwrap().push(u),
+                &mut |_| None,
+                &mut |_, _, _| None,
+            );
+        };
+        go(&request, &counters);
+        let stopped = seen.lock().unwrap().pop();
+        let Some(Update::Failed(f)) = stopped else {
+            panic!("the run stops at the damaged entry");
+        };
+        assert!(f.damaged && f.resumable, "{}", f.message);
+        assert!(!out.join("data/file7.bin.damaged").exists());
+
+        assert!(request.set_skip_damaged());
+        counters.reset();
+        go(&request, &counters);
+        let done = seen.lock().unwrap().pop();
+        let Some(Update::Extracted {
+            damaged,
+            list,
+            nested,
+            written,
+            ..
+        }) = done
+        else {
+            panic!("the run goes past the damaged entry");
+        };
+        // Nothing is at the damaged entry's own path, so the files the run
+        // wrote, which each nested archive is checked against, leave it out.
+        assert!(written.contains(&out.join("data/file6.bin")));
+        assert!(!written.contains(&out.join("data/file7.bin")));
+        assert!(nested.is_empty());
+        let [entry] = &damaged[..] else {
+            panic!("{damaged:?}");
+        };
+        assert_eq!(entry.path, Path::new("data/file7.bin"));
+        assert_eq!(list, Some(out.join(engine::DAMAGED_LIST)));
+        assert!(out.join("data/file7.bin.damaged").exists());
+        assert!(!out.join("data/file7.bin").exists());
+        assert!(out.join("data/file6.bin").exists());
+        assert!(!session::locate(&archive).unwrap().1.exists());
+    }
+
+    /// A restore of an extraction that went past damage is not done here,
+    /// where it would end as an ordinary one without a word about the
+    /// damaged entries: it fails with a message that names `zipagent restore`, and stays as it
+    /// was.
+    #[test]
+    fn an_extraction_that_goes_past_damage_is_restored_from_the_command_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = make_zip(dir.path(), None);
+        let counters = Arc::new(Counters::default());
+
+        counters.stop.store(true, Ordering::Relaxed);
+        let paused = collect(&extract(&archive, None, false), &counters);
+        assert_eq!(paused.last().map(String::as_str), Some("paused"));
+        let (primary, paths) = session::locate(&archive).unwrap();
+        {
+            let reads = Arc::default();
+            let opened = session::open(&primary, &paths, Output::Default, None, true, None, &reads);
+            let State::Resume(mut job, mut journal) = opened.unwrap() else {
+                panic!("a paused extraction resumes");
+            };
+            session::skip_damaged(&mut job, &mut journal, &paths).unwrap();
+        }
+        let before = std::fs::read(&archive).unwrap();
+        let journal_before = std::fs::read(&paths.journal).unwrap();
+
+        counters.reset();
+        let restore = Request::Restore {
+            archive: archive.clone(),
+        };
+        let updates = collect(&restore, &counters);
+        let [checking, failed] = &updates[..] else {
+            panic!("{updates:?}");
+        };
+        assert_eq!(checking, "checking");
+        assert!(
+            failed.starts_with("failed: ")
+                && failed.contains("--skip-damaged")
+                && failed.contains("zipagent restore"),
+            "{failed}"
+        );
+        assert!(!updates.iter().any(|u| u.starts_with("restored")));
+        assert_eq!(std::fs::read(&archive).unwrap(), before);
+        assert_eq!(std::fs::read(&paths.journal).unwrap(), journal_before);
+        let (journal, _) = Journal::load(&paths).unwrap();
+        assert!(journal.skip_damaged);
+    }
+
+    /// Paused while keeping the archive, then stopped for good: nothing to
+    /// rebuild, only the progress goes.
+    #[test]
+    fn giving_up_on_a_kept_archive_discards_the_progress() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = make_zip(dir.path(), None);
+        let before = std::fs::read(&archive).unwrap();
+        let counters = Arc::new(Counters::default());
+        counters.stop.store(true, Ordering::Relaxed);
+        collect(&keep(&archive, Some(dir.path().join("out"))), &counters);
+
+        let restore = Request::Restore {
+            archive: archive.clone(),
+        };
+        assert_eq!(
+            collect(&restore, &counters),
+            ["checking", "progress discarded"]
+        );
+        assert_eq!(std::fs::read(&archive).unwrap(), before);
+        assert!(!session::locate(&archive).unwrap().1.exists());
+    }
+
+    #[test]
+    fn test_then_extract_a_real_archive() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = make_zip(dir.path(), None);
+        let counters = Arc::new(Counters::default());
+
+        let updates = collect(
+            &Request::Test {
+                archive: archive.clone(),
+                password: None,
+            },
+            &counters,
+        );
+        assert_eq!(updates, ["checking", "verifying", "tested 21"]);
+        assert_eq!(
+            counters.done.load(Ordering::Relaxed),
+            counters.total.load(Ordering::Relaxed)
+        );
+
+        counters.reset();
+        let out = dir.path().join("out");
+        let updates = collect(&extract(&archive, Some(out.clone()), true), &counters);
+        assert_eq!(
+            updates,
+            ["checking", "planned", "verifying", "working", "extracted"]
+        );
+        assert!(!archive.exists());
+        assert_eq!(
+            std::fs::read(out.join("data/file3.bin")).unwrap(),
+            vec![3u8; 10_300]
+        );
+        assert_eq!(
+            counters.done.load(Ordering::Relaxed),
+            counters.total.load(Ordering::Relaxed)
+        );
+    }
+
+    #[test]
+    fn extracts_next_to_other_files_and_over_them_only_when_asked() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = make_zip(dir.path(), None);
+        std::fs::write(dir.path().join("notes.txt"), b"mine").unwrap();
+        let counters = Arc::new(Counters::default());
+        // The folder holds the archive and a file of its own: extract here.
+        let here = extract(&archive, Some(dir.path().to_path_buf()), false);
+        assert_eq!(
+            collect(&here, &counters),
+            ["checking", "planned", "working", "extracted"]
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join("notes.txt")).unwrap(),
+            b"mine"
+        );
+        assert!(dir.path().join("data/file19.bin").exists());
+
+        // Again, now every file would land on one that is there: asked once,
+        // with the real count, and a no changes nothing.
+        std::fs::write(dir.path().join("data/file3.bin"), b"old").unwrap();
+        let again = make_zip(dir.path(), None);
+        let request = extract(&again, Some(dir.path().to_path_buf()), false);
+        counters.reset();
+        let (updates, asked) = collect_replacing(&request, &counters, false);
+        assert_eq!(asked, [20]);
+        assert_eq!(updates, ["checking", "failed: cancelled"]);
+        assert!(again.exists(), "a refused run leaves the archive alone");
+        assert_eq!(
+            std::fs::read(dir.path().join("data/file3.bin")).unwrap(),
+            b"old"
+        );
+
+        counters.reset();
+        let (updates, asked) = collect_replacing(&request, &counters, true);
+        assert_eq!(asked, [20]);
+        assert_eq!(updates, ["checking", "planned", "working", "extracted"]);
+        assert!(!again.exists());
+        assert_eq!(
+            std::fs::read(dir.path().join("data/file3.bin")).unwrap(),
+            vec![3u8; 10_300]
+        );
+        assert!(!zipagent_core::replace::folder(dir.path()).exists());
+    }
+
+    /// "When a file already exists" set to Replace or Skip answers for every
+    /// file without asking, as `--replace` and `--skip-existing` do.
+    #[test]
+    fn existing_files_are_replaced_or_kept_without_asking_when_set() {
+        for existing in [Existing::Replace, Existing::Skip] {
+            let dir = tempfile::tempdir().unwrap();
+            let archive = make_zip(dir.path(), None);
+            let out = dir.path().join("out");
+            std::fs::create_dir_all(out.join("data")).unwrap();
+            std::fs::write(out.join("data/file3.bin"), b"old").unwrap();
+            let mut request = extract(&archive, Some(out.clone()), false);
+            if let Request::Extract { existing: e, .. } = &mut request {
+                *e = existing;
+            }
+            let counters = Arc::new(Counters::default());
+            let (updates, asked) = collect_replacing(&request, &counters, false);
+            assert!(asked.is_empty(), "{existing:?} never asks");
+            assert_eq!(updates, ["checking", "planned", "working", "extracted"]);
+            let kept = std::fs::read(out.join("data/file3.bin")).unwrap();
+            match existing {
+                Existing::Skip => assert_eq!(kept, b"old"),
+                _ => assert_eq!(kept, vec![3u8; 10_300]),
+            }
+            assert!(out.join("data/file19.bin").exists());
+            assert!(!zipagent_core::replace::folder(&out).exists());
+        }
+    }
+
+    /// A file created while the replace prompt is open was never offered. It
+    /// must be refused, not moved aside and deleted with no choice covering
+    /// it.
+    #[test]
+    fn a_file_that_appears_while_the_prompt_is_open_is_not_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = make_zip(dir.path(), None);
+        let out = dir.path().join("out");
+        std::fs::create_dir_all(out.join("data")).unwrap();
+        std::fs::write(out.join("data/file3.bin"), b"old").unwrap();
+        let request = extract(&archive, Some(out.clone()), false);
+        let counters = Arc::new(Counters::default());
+        let seen = Mutex::new(Vec::new());
+        let mut asked = 0;
+        run(
+            &request,
+            &counters,
+            &|u| seen.lock().unwrap().push(name(u)),
+            &mut |_| None,
+            &mut |found, _, _| {
+                asked += found.len();
+                std::fs::write(out.join("data/file4.bin"), b"new").unwrap();
+                Some(Default::default())
+            },
+        );
+        assert_eq!(asked, 1);
+        assert_eq!(
+            seen.into_inner().unwrap(),
+            ["checking", "planned", "failed: appeared"]
+        );
+        assert_eq!(std::fs::read(out.join("data/file3.bin")).unwrap(), b"old");
+        assert_eq!(std::fs::read(out.join("data/file4.bin")).unwrap(), b"new");
+        assert!(archive.exists(), "nothing was extracted");
+        assert!(
+            !session::locate(&archive).unwrap().1.exists(),
+            "no journal was written"
+        );
+        assert!(!zipagent_core::replace::folder(&out).exists());
+    }
+
+    /// Paused after the files were moved aside, then stopped for good: they
+    /// go back, and the resumed run is not asked again.
+    #[test]
+    fn a_paused_replacing_run_resumes_without_asking_or_gives_the_files_back() {
+        for give_back in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let archive = make_zip(dir.path(), None);
+            let out = dir.path().join("out");
+            std::fs::create_dir_all(out.join("data")).unwrap();
+            std::fs::write(out.join("data/file7.bin"), b"old").unwrap();
+            let request = extract(&archive, Some(out.clone()), false);
+            let counters = Arc::new(Counters::default());
+
+            counters.stop.store(true, Ordering::Relaxed);
+            let (updates, asked) = collect_replacing(&request, &counters, true);
+            assert_eq!(asked, [1]);
+            assert_eq!(updates, ["checking", "planned", "working", "paused"]);
+            assert!(!out.join("data/file7.bin").exists(), "moved aside");
+
+            counters.reset();
+            if give_back {
+                let restore = Request::Restore { archive };
+                assert_eq!(collect(&restore, &counters), ["checking", "restored 21"]);
+                assert_eq!(std::fs::read(out.join("data/file7.bin")).unwrap(), b"old");
+            } else {
+                let (updates, asked) = collect_replacing(&request, &counters, false);
+                assert!(asked.is_empty(), "the journal decides");
+                assert_eq!(updates, ["checking", "planned", "working", "extracted"]);
+                assert_eq!(
+                    std::fs::read(out.join("data/file7.bin")).unwrap(),
+                    vec![7u8; 10_700]
+                );
+            }
+            assert!(!zipagent_core::replace::folder(&out).exists());
+        }
+    }
+
+    #[test]
+    fn a_stop_before_the_first_batch_pauses_and_resumes() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = make_zip(dir.path(), None);
+        let out = dir.path().join("out");
+        let counters = Arc::new(Counters::default());
+        let request = extract(&archive, Some(out.clone()), false);
+
+        counters.stop.store(true, Ordering::Relaxed);
+        assert_eq!(
+            collect(&request, &counters),
+            ["checking", "planned", "working", "paused"]
+        );
+        // Paused before anything was truncated: the journal is there to
+        // continue from.
+        assert!(archive.exists());
+        assert!(session::locate(&archive).unwrap().1.exists());
+
+        counters.reset();
+        assert_eq!(
+            collect(&request, &counters),
+            ["checking", "planned", "working", "extracted"]
+        );
+        assert!(!archive.exists());
+        assert_eq!(std::fs::read_dir(out.join("data")).unwrap().count(), 20);
+    }
+
+    #[test]
+    fn not_enough_space_changes_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = make_zip(dir.path(), None);
+        let counters = Arc::new(Counters::default());
+        let request = Request::Extract {
+            archive: archive.clone(),
+            output: Output::Default,
+            keep_free: u64::MAX / 4,
+            verify_first: false,
+            keep_archive: false,
+            password: None,
+            here: false,
+            existing: Existing::Ask,
+            only: None,
+            nested: None,
+            selected_rar: Vec::new(),
+            skip_damaged: false,
+        };
+        assert_eq!(collect(&request, &counters), ["checking", "no space"]);
+        assert!(!session::locate(&archive).unwrap().1.exists());
+    }
+
+    #[test]
+    fn failures_say_what_happened() {
+        let dir = tempfile::tempdir().unwrap();
+        let bogus = dir.path().join("notes.zip");
+        std::fs::write(&bogus, b"not an archive").unwrap();
+        let counters = Arc::new(Counters::default());
+        let request = Request::Test {
+            archive: bogus,
+            password: None,
+        };
+        let updates = collect(&request, &counters);
+        assert_eq!(updates.len(), 2);
+        assert!(updates[1].starts_with("failed: "), "{updates:?}");
+    }
+
+    #[test]
+    fn asks_for_a_password_until_it_is_right() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = make_zip(dir.path(), Some("hunter2"));
+        let counters = Arc::new(Counters::default());
+        let test = Request::Test {
+            archive: archive.clone(),
+            password: None,
+        };
+        let (updates, asked) = collect_asking(&test, &counters, &[Some("nope"), Some("hunter2")]);
+        assert_eq!(asked, [false, true], "first needed, then wrong");
+        assert_eq!(
+            updates,
+            ["checking", "unlocked hunter2", "verifying", "tested 21"]
+        );
+
+        // Closing the prompt gives up without touching anything.
+        let mut request = extract(&archive, Some(dir.path().join("out")), false);
+        let (updates, _) = collect_asking(&request, &counters, &[None]);
+        assert_eq!(updates, ["checking", "failed: cancelled"]);
+        assert!(archive.exists());
+
+        // A remembered password isn't asked for again.
+        request.set_password("hunter2".into());
+        counters.reset();
+        let (updates, asked) = collect_asking(&request, &counters, &[]);
+        assert!(asked.is_empty());
+        assert_eq!(updates, ["checking", "planned", "working", "extracted"]);
+        assert_eq!(
+            std::fs::read(dir.path().join("out/data/file7.bin")).unwrap(),
+            vec![7u8; 10_700]
+        );
+    }
+}

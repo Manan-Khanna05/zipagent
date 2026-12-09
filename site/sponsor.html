@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://static.cloudflareinsights.com https://cloud.umami.is; connect-src https://cloudflareinsights.com https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.dev; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Sponsor ZipAgent</title>
+<meta name="description" content="ZipAgent is free and open source. Sponsorship pays for its maintenance, new formats and a security review. Options for individuals and companies.">
+<link rel="canonical" href="https://zipagent.dev/sponsor.html">
+<meta property="og:url" content="https://zipagent.dev/sponsor.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ZipAgent">
+<meta property="og:title" content="Sponsor ZipAgent">
+<meta property="og:description" content="Sponsorship keeps ZipAgent free and open source. Options for individuals and companies.">
+<meta property="og:image" content="https://zipagent.dev/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ZipAgent: extract huge archives without double the disk space.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"ZipAgent","item":"https://zipagent.dev/"},{"@type":"ListItem","position":2,"name":"Sponsor ZipAgent","item":"https://zipagent.dev/sponsor.html"}]}
+</script>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=7">
+</head>
+<body>
+<div class="page">
+<aside class="side">
+<a class="brand" href="./"><img src="favicon.svg" alt="" width="48" height="48"><span>ZipAgent</span></a>
+<nav aria-label="On this page">
+<ul>
+<li><a href="./">Home</a></li>
+<li><a href="#numbers">ZipAgent in numbers</a></li>
+<li><a href="#funds">What it pays for</a></li>
+<li><a href="#policy">Sponsor policy</a></li>
+<li><a href="#individuals">For individuals</a></li>
+<li><a href="#companies">For companies</a></li>
+<li><a href="#contact">Contact</a></li>
+</ul>
+</nav>
+</aside>
+<div class="content">
+<nav class="crumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="./">ZipAgent</a></li>
+<li aria-current="page">Sponsor</li>
+</ol>
+</nav>
+<header class="top">
+<div>
+<h1>Sponsor ZipAgent</h1>
+<p class="lead">ZipAgent is free and open source, and it stays that way. Sponsorship pays for the time to maintain it and for the parts that cost money.</p>
+</div>
+</header>
+<main>
+
+<p>ZipAgent extracts ZIP, 7z, RAR and tar archives in place: it frees the archive's space as the files come out, so a 100 GB archive needs room for about 100 GB of files, not 200 GB. It checks that the extraction fits before it changes anything, and resumes after a crash. It is built by Manan, a computer science student at IIT Jodhpur, with contributions from the community.</p>
+
+<h2 id="numbers">ZipAgent in numbers</h2>
+<table class="stack">
+<caption>Updated every hour from GitHub, last on <!--stat:date-->2 November 2026<!--/stat-->. ZipAgent was first released on 21 October 2026.</caption>
+<thead>
+<tr><th scope="col">Measure</th><th scope="col">Value</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">GitHub stars</th><td data-label="Value"><!--stat:stars-->2,442<!--/stat--></td></tr>
+<tr><th scope="row">Release downloads</th><td data-label="Value"><!--stat:downloads-->18,654<!--/stat--> (Windows <!--stat:downloads-windows-->13,820<!--/stat-->, Linux <!--stat:downloads-linux-->2,702<!--/stat-->, macOS <!--stat:downloads-macos-->2,132<!--/stat-->), not counting checksum files</td></tr>
+<tr><th scope="row">Contributors</th><td data-label="Value"><!--stat:contributors-->9<!--/stat--></td></tr>
+<tr><th scope="row">Archive formats</th><td data-label="Value">ZIP, 7z, RAR 5 and 4, tar, tar.gz, tar.bz2, tar.xz, tar.zst, split archives including native split ZIP</td></tr>
+<tr><th scope="row">License</th><td data-label="Value">MIT OR Apache-2.0</td></tr>
+</tbody>
+</table>
+<p class="note">The numbers come from the GitHub API and are written into this page when it is published, so your browser doesn't contact GitHub. ZipAgent has no telemetry, so there is no count of active users.</p>
+
+<h2 id="funds">What sponsorship pays for</h2>
+<ul>
+<li><strong>Part-time maintenance, 25,000 USD a year.</strong> Reviewing contributors' pull requests, fixing bugs and security issues, answering bug reports and making releases. Every change that touches how the archive is freed gets crash tests on Linux, macOS and Windows.</li>
+<li><strong>An independent security review, 10,000 USD once.</strong> ZipAgent deletes archive bytes as it goes, so the code that decides what is safe to free, the journal that resumes after a crash, and the archive parsers deserve an outside review, followed by the fixes.</li>
+<li><strong>More formats, 5,000 USD once.</strong> <code>.tar.bz2</code>, <code>.tar.zst</code> and native split ZIP (<code>.z01</code>) now extract in place; single-frame <code>.tar.zst</code> in place is next.</li>
+<li><strong>Code signing, no cost to sponsors.</strong> macOS signing is done in 0.1.12: the app, the dmg and the command line tool are signed with a Developer ID and notarized, and the 99 USD a year Apple Developer Program is paid by the maintainer. Windows signing is expected to come free from the <a href="code-signing.html">SignPath Foundation</a> once the application is approved.</li>
+</ul>
+<p>The same goals are published in machine-readable form in <a href="funding.json">funding.json</a>.</p>
+
+<h2 id="policy">Sponsor policy</h2>
+<p>ZipAgent has no paywall, no ads and no reminders to pay, and sponsor logos never appear inside the app or the installer: only in the README and on this page. Sponsorship buys no say over the roadmap, priority support or the security process. ZipAgent does not accept sponsors that sell VPNs, debrid services, adware, gambling, cryptocurrency or "PC cleaner" products, and the maintainer can decline or remove any sponsor. The full <a href="https://github.com/manan-khanna/zipagent/blob/main/SPONSORS.md">sponsor policy</a> and the project's <a href="https://github.com/manan-khanna/zipagent/blob/main/GOVERNANCE.md">governance</a> are on GitHub.</p>
+
+<h2 id="individuals">For individuals</h2>
+<ul>
+<li><a href="https://github.com/sponsors/manan-khanna">GitHub Sponsors</a>, monthly or once.</li>
+<li><a href="https://buymeacoffee.com/manan-khanna">Buy Me a Coffee</a>, once.</li>
+</ul>
+<p>Starring the <a href="https://github.com/manan-khanna/zipagent">repository</a>, reporting bugs and telling people about ZipAgent help too.</p>
+
+<h2 id="companies">For companies</h2>
+<p>ZipAgent's engine is a Rust library, <a href="https://crates.io/crates/zipagent-core"><code>zipagent-core</code></a>, so in-place extraction can go into a game launcher, mod manager, installer, updater, NAS app or data pipeline: anywhere people unpack large archives on disks that are nearly full.</p>
+<ul>
+<li><strong>Sponsorship.</strong> Through <a href="https://github.com/sponsors/manan-khanna">GitHub Sponsors</a>. Company sponsors get their logo in the README and on this page.</li>
+<li><strong>Feature sponsorship.</strong> Fund a specific format or platform feature, with an agreed scope and date. It ships in the open-source project for everyone.</li>
+<li><strong>Integration help.</strong> Paid help embedding <code>zipagent-core</code> in your product, agreed separately from sponsorship. Bug and security reports are still handled in the same order for everyone.</li>
+</ul>
+<p>Sponsors don't get private builds or a vote on safety checks: ZipAgent refuses whatever could lose data, for everyone.</p>
+
+<h2 id="contact">Contact</h2>
+<p>Email <a href="mailto:sponsor@zipagent.dev">sponsor@zipagent.dev</a> for company sponsorship, feature sponsorship or integration help.</p>
+</main>
+
+<footer>
+<p>ZipAgent is licensed under <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-MIT">MIT</a> OR <a href="https://github.com/manan-khanna/zipagent/blob/main/LICENSE-APACHE">Apache-2.0</a>.</p>
+<p>Made by <a href="https://manan-khanna.dev">Manan</a> (<a href="https://x.com/manan-khanna_the1">@manan-khanna_the1</a>).</p>
+</footer>
+</div>
+</div>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "65b9369f91c942498d33c347e9710538"}'></script>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="dfefc9c5-aa3b-42fa-9074-391ccd0b23af"></script>
+</body>
+</html>

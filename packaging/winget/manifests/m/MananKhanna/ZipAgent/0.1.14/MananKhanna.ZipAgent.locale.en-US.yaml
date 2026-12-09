@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
+
+PackageIdentifier: MananKhanna.ZipAgent
+PackageVersion: 0.1.14
+PackageLocale: en-US
+Publisher: Manan
+PublisherUrl: https://github.com/manan-khanna
+PublisherSupportUrl: https://github.com/manan-khanna/zipagent/issues
+Author: Manan
+PackageName: ZipAgent
+PackageUrl: https://zipagent.dev
+License: MIT OR Apache-2.0, with UnRAR (freeware) for RAR support
+LicenseUrl: https://github.com/manan-khanna/zipagent#license
+Copyright: Copyright (c) 2026 Manan
+ShortDescription: Extract huge archives in place, without needing room for both the archive and its contents.
+Description: |-
+  ZipAgent extracts an archive from the end and cuts each finished part off the archive file as it goes, so it needs free space only for the files inside, not for the files and the archive together.
+  It checks that the extraction fits before changing anything, keeps a margin of free space the whole way through, and resumes where it stopped after a crash or Ctrl+C.
+  It reads ZIP, 7z, tar, .tar.gz and split archives. The package installs the ZipAgent desktop app with an "Extract here" entry in the right-click menu, and the zipagent command, also available as hz.
+Moniker: zipagent
+Tags:
+- 7z
+- archive
+- disk-space
+- extract
+- extractor
+- tar
+- unzip
+- zip
+ReleaseNotesUrl: https://github.com/manan-khanna/zipagent/releases/tag/v0.1.14
+ManifestType: defaultLocale
+ManifestVersion: 1.12.0

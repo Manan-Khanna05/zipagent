@@ -1,0 +1,1834 @@
+//! The main window: open an archive, see what is in it and whether it fits,
+//! then extract or test it.
+
+use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use anyhow::Result;
+use zipagent_core::archive::storage::Reads;
+use zipagent_core::engine::Job;
+use zipagent_core::human;
+use zipagent_core::session::{self, Output, State, display_name};
+use slint::platform::{PointerEventButton, WindowEvent};
+use slint::winit_030::WinitWindowAccessor;
+use slint::{CloseRequestResponse, ComponentHandle, LogicalPosition, ModelRc, Timer, TimerMode};
+
+use crate::backend::Drops;
+use crate::drag::{self, Drag, Dragged};
+use crate::entries::{self, Entries, EntriesModel};
+use crate::runner::Runner;
+use crate::settings::{self, AfterExtracting, Appearance, Destination, Settings};
+use crate::settings_window as sw;
+use crate::task::Task;
+use crate::text::{self, gb_text, parse_gb, plan_view};
+use crate::work::{Request, sentence};
+use crate::{
+    AboutWindow, MainWindow, Messages, Mode, Palette, Phase, PlanView, Screen, SettingsWindow,
+    TaskView, Theme, locale, platform, shell,
+};
+
+const REPO: &str = "https://github.com/manan-khanna/zipagent";
+/// What the Open dialog offers. `.r00` is the second volume of an old-style
+/// RAR set and `.z01` the first part of a split ZIP; any volume opens the
+/// whole set.
+const ARCHIVE_EXTENSIONS: &[&str] = if zipagent_core::archive::RAR_SUPPORTED {
+    &[
+        "zip", "7z", "tar", "gz", "tgz", "bz2", "tbz2", "tbz", "xz", "txz", "zst", "tzst", "rar",
+        "r00", "z01", "exe", "001",
+    ]
+} else {
+    &[
+        "zip", "7z", "tar", "gz", "tgz", "bz2", "tbz2", "tbz", "xz", "txz", "zst", "tzst", "exe",
+        "z01", "001",
+    ]
+};
+
+/// The Linux file choosers match a filter case-sensitively, so `GAME.RAR`
+/// would be hidden by `*.rar` alone.
+fn picker_extensions() -> Vec<String> {
+    ARCHIVE_EXTENSIONS
+        .iter()
+        .flat_map(|e| [e.to_string(), e.to_uppercase()])
+        .collect()
+}
+
+/// An archive opened read-only for looking at. It takes no lock, so another
+/// ZipAgent can still extract it; extraction reopens it for writing.
+struct Loaded {
+    name: String,
+    total: u64,
+    left: Option<u64>,
+    entries: Entries,
+    mode: Mode,
+    /// Half extracted by a run that keeps the archive.
+    kept: bool,
+    /// Half extracted by a run of entries chosen in the tree.
+    selected: bool,
+    output: PathBuf,
+    job: Option<Job>,
+    password: Option<String>,
+}
+
+#[cfg(feature = "rar")]
+struct RarSelection {
+    archive: PathBuf,
+    selected: Vec<PathBuf>,
+    password: Option<String>,
+}
+
+#[cfg(feature = "rar")]
+impl RarSelection {
+    fn load(&mut self, reads: &Arc<Reads>) -> Result<Loaded> {
+        let (primary, paths) = session::locate(&self.archive)?;
+        let name = primary
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        if paths.exists() {
+            if let Some(state) = session::preview_relocated_rar(
+                &paths,
+                &self.selected,
+                &mut self.password,
+                reads,
+                |wrong| crate::password::ask(&name, wrong),
+            )? {
+                return Ok(loaded_state(state, name, self.password.clone()));
+            }
+            return load(&self.archive, &mut self.password, reads);
+        }
+        let state = session::open_selected_rar_encrypted(
+            &paths,
+            &self.selected,
+            Output::Default,
+            None,
+            session::RarOpenMode::Preview,
+            &mut self.password,
+            reads,
+            |wrong| crate::password::ask(&name, wrong),
+        )?;
+        Ok(loaded_state(state, name, self.password.clone()))
+    }
+}
+
+/// Runs on a worker thread; an encrypted archive asks for its password
+/// through the window.
+fn load(archive: &Path, password: &mut Option<String>, reads: &Arc<Reads>) -> Result<Loaded> {
+    let (primary, paths) = session::locate(archive)?;
+    let file_name = primary
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let (state, used_password) = session::open_encrypted(
+        &primary,
+        &paths,
+        Output::Default,
+        None,
+        false,
+        password.clone(),
+        reads,
+        |wrong| {
+            let entered = crate::password::ask(&file_name, wrong);
+            *password = entered.clone();
+            entered
+        },
+    )?;
+    Ok(loaded_state(state, file_name, used_password))
+}
+
+fn loaded_state(state: State, file_name: String, password: Option<String>) -> Loaded {
+    let mut kept = false;
+    let mut selected = false;
+    let (job, mode, output, total, left) = match state {
+        State::Fresh(job, out) => {
+            let total = job.remaining_size();
+            (Some(job), Mode::Fresh, out, total, None)
+        }
+        State::Resume(job, journal) => {
+            let left = job.remaining_size();
+            kept = journal.keep;
+            selected = journal.only.is_some();
+            (
+                Some(job),
+                Mode::Resume,
+                journal.output,
+                journal.total_size,
+                Some(left),
+            )
+        }
+        State::Orphan(journal) => (None, Mode::Orphan, journal.output, journal.total_size, None),
+    };
+    let name = match &job {
+        Some(j) => display_name(j),
+        None => file_name,
+    };
+    Loaded {
+        name,
+        total,
+        left,
+        entries: Entries::new(job.as_ref().map(entries::collect).unwrap_or_default()),
+        mode,
+        kept,
+        selected,
+        output,
+        job,
+        password,
+    }
+}
+
+/// Plan threads lock it while they work; the UI thread only swaps in a new
+/// one, so it never waits on them.
+type SharedJob = Arc<Mutex<Option<Job>>>;
+
+// Slint's plural selector is an int; the formatted count is passed separately.
+fn plural_count(n: usize) -> i32 {
+    i32::try_from(n).unwrap_or(i32::MAX)
+}
+
+/// What the summary line under the archive name is made of, kept so it can
+/// be worded again in another language.
+struct Summary {
+    /// The format, the entry count and the archive's size, when there is
+    /// still an archive to describe.
+    archive: Option<(String, usize, u64)>,
+    left: Option<u64>,
+    total: u64,
+}
+
+struct App {
+    ui: slint::Weak<MainWindow>,
+    entries: RefCell<Option<Rc<EntriesModel>>>,
+    runner: Rc<Runner>,
+    archive: RefCell<Option<PathBuf>>,
+    name: RefCell<String>,
+    mode: Cell<Mode>,
+    /// The half-extracted run being resumed keeps its archive.
+    kept_run: Cell<bool>,
+    /// ... and extracts only the entries chosen when it started.
+    selected_run: Cell<bool>,
+    output: RefCell<PathBuf>,
+    /// Where a fresh archive goes next to itself, before the default
+    /// destination in Settings applies.
+    next_to: RefCell<PathBuf>,
+    /// The person picked this archive's folder with Browse, so a change of
+    /// the default destination leaves it alone.
+    output_chosen: Cell<bool>,
+    keep_free: Cell<u64>,
+    /// Shared with the threads that work out the space plan.
+    job: RefCell<SharedJob>,
+    /// Bumped by every open, so a slow load of an old archive never
+    /// overwrites a newer one.
+    generation: Cell<u64>,
+    /// Bumped by every open and every plan request. Kept apart from
+    /// `generation` because a setting changed while an archive loads asks
+    /// for a plan, and that must not throw the load away.
+    plan_generation: Cell<u64>,
+    about: RefCell<Option<AboutWindow>>,
+    settings_window: RefCell<Option<SettingsWindow>>,
+    /// The password that opened the current archive, for this process only.
+    password: RefCell<Option<String>>,
+    #[cfg(feature = "rar")]
+    rar_volumes: RefCell<Vec<PathBuf>>,
+    settings: RefCell<Settings>,
+    /// Where settings are saved; `None` keeps them in memory, for tests.
+    settings_file: Option<PathBuf>,
+    notice_timer: Timer,
+    /// Refreshes how far opening has read while the archive loads.
+    loading_timer: Timer,
+    /// The person changed the right-click switch, so the startup check,
+    /// which may answer later, must not overwrite it.
+    shell_touched: Cell<bool>,
+    summary: RefCell<Option<Summary>>,
+    /// The default destination's folder picker is open.
+    picking: Cell<bool>,
+    /// The folder it returns is still wanted: choosing "Next to the
+    /// archive" or resetting while it is open turns this off.
+    pick_wanted: Cell<bool>,
+    /// "After extracting" opened the parent's folder for this run, so a
+    /// nested queue finishing inside it doesn't open it a second time.
+    folder_opened: Cell<bool>,
+}
+
+/// Answers the folder picker of "Extract selected…" in tests.
+type FolderAnswer = Box<dyn Fn() -> Option<PathBuf>>;
+#[cfg(feature = "rar")]
+type RarAnswer = Box<dyn Fn(&Path) -> Option<PathBuf>>;
+/// Takes the paths of a drag out of the tree in tests.
+type DragWatch = Box<dyn Fn(Vec<String>)>;
+
+thread_local! {
+    static APP: RefCell<Option<Rc<App>>> = const { RefCell::new(None) };
+    /// Answers the folder picker of "Extract selected…" instead of a dialog.
+    static PICKED: RefCell<Option<FolderAnswer>> = const { RefCell::new(None) };
+    #[cfg(feature = "rar")]
+    static PICKED_RAR: RefCell<Option<RarAnswer>> = const { RefCell::new(None) };
+    /// Sees a drag out of the tree instead of the system.
+    static DRAGGED: RefCell<Option<DragWatch>> = const { RefCell::new(None) };
+}
+
+/// Makes "Extract selected…" take its folder from `answer` instead of
+/// asking with a dialog, which a test without a display can't answer.
+pub fn answer_folder_picker(answer: impl Fn() -> Option<PathBuf> + 'static) {
+    PICKED.with(|p| *p.borrow_mut() = Some(Box::new(answer)));
+}
+
+/// Answers the missing RAR volume picker in a test without a native dialog.
+#[cfg(feature = "rar")]
+pub fn answer_rar_picker(answer: impl Fn(&Path) -> Option<PathBuf> + 'static) {
+    PICKED_RAR.with(|p| *p.borrow_mut() = Some(Box::new(answer)));
+}
+/// Hands the paths of every drag out of the tree to `watch` instead of
+/// starting one with the system, which a test without a display can't
+/// drop anywhere.
+pub fn watch_drags(watch: impl Fn(Vec<String>) + 'static) {
+    DRAGGED.with(|d| *d.borrow_mut() = Some(Box::new(watch)));
+}
+
+/// The system's drag of entries out of the tree is over. It kept the
+/// button's release from the window, which still holds the press, so the
+/// release is given back where it can't click anything.
+pub(crate) fn drag_ended() {
+    post(|app| {
+        let ui = app.ui();
+        ui.set_drag_row(-1);
+        ui.window().dispatch_event(WindowEvent::PointerReleased {
+            position: LogicalPosition::new(-1.0, -1.0),
+            button: PointerEventButton::Left,
+        });
+    });
+}
+
+/// Extracting entries dragged out of the tree failed; from any thread.
+#[allow(dead_code)] // Linux starts no drag, so nothing fails there.
+pub(crate) fn drag_failed(error: anyhow::Error) {
+    post(move |app| {
+        let ui = app.ui();
+        let text = if error.is::<drag::NoSpace>() {
+            ui.global::<Messages>()
+                .invoke_task_heading(Phase::NoSpace, false, false, "".into())
+                .to_string()
+        } else {
+            sentence(&format!("{error:#}"))
+        };
+        app.notify(&text, true);
+    });
+}
+
+/// Runs `f` on the UI thread with the app, from any thread.
+fn post(f: impl FnOnce(&Rc<App>) + Send + 'static) {
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(app) = APP.with(|a| a.borrow().clone())
+            && app.ui.upgrade().is_some()
+        {
+            f(&app);
+        }
+    });
+}
+
+pub fn run(archive: Option<PathBuf>, drops: Rc<Drops>) -> Result<()> {
+    let file = settings::file();
+    let saved = file.as_deref().map(Settings::load_from).unwrap_or_default();
+    let ui = build(archive, &drops, saved, file)?;
+    // Opening only reads, so it needn't wait for the first frame like a
+    // task does; this only arms the switch to software drawing.
+    crate::backend::when_drawn(ui.window(), || {});
+    std::thread::spawn(drag::clean_stale);
+    let ran = ui.run();
+    APP.with(|a| a.borrow_mut().take());
+    // The file manager copies dropped entries from there; it is done by now.
+    drag::cleanup();
+    ran?;
+    Ok(())
+}
+
+/// The window with everything wired up, and `archive` opening in the
+/// background. Shown but not run, so a test can drive it. Changed settings
+/// are saved to `settings_file`, if there is one.
+pub fn build(
+    archive: Option<PathBuf>,
+    drops: &Drops,
+    settings: Settings,
+    settings_file: Option<PathBuf>,
+) -> Result<MainWindow> {
+    let ui = MainWindow::new()?;
+    locale::apply(settings.language.as_deref());
+    locale::style(ui.global::<Theme>());
+    ui.set_keep_free(gb_text(settings.keep_free).into());
+    ui.set_verify_first(settings.verify_first);
+    ui.set_remove_archive(!settings.keep_archive);
+    ui.set_supports_rar(zipagent_core::archive::RAR_SUPPORTED);
+    ui.set_shell_menu_available(platform::SHELL_MENU);
+    ui.set_drag_out_available(platform::DRAG_OUT);
+    show_shell_menu_label(&ui);
+    // Left alone when it follows the system, so the style's own binding to
+    // the system's setting stays in place.
+    if settings.appearance != Appearance::System {
+        ui.global::<Palette>()
+            .set_color_scheme(sw::color_scheme(settings.appearance));
+    }
+
+    let weak = ui.as_weak();
+    let runner = Runner::install(move |task: &Task| {
+        if let Some(ui) = weak.upgrade() {
+            // Through `show_task`: it also keeps File > Open in step with
+            // whether the run is writing.
+            show_task(&ui, text::localize(task, &ui.global::<Messages>()));
+            // A run can stop for no space after the plan was measured. Show
+            // the plan it stopped on, not the earlier one that said it fit.
+            // Until a task has a plan of its own, keep the measured one.
+            if task.plan.ready {
+                ui.set_plan(task.plan.clone());
+            }
+        }
+    });
+    let app = Rc::new(App {
+        ui: ui.as_weak(),
+        entries: RefCell::new(None),
+        runner,
+        archive: RefCell::new(None),
+        name: RefCell::new(String::new()),
+        mode: Cell::new(Mode::Fresh),
+        kept_run: Cell::new(false),
+        selected_run: Cell::new(false),
+        output: RefCell::new(PathBuf::new()),
+        next_to: RefCell::new(PathBuf::new()),
+        output_chosen: Cell::new(false),
+        keep_free: Cell::new(settings.keep_free),
+        job: RefCell::default(),
+        generation: Cell::new(0),
+        plan_generation: Cell::new(0),
+        about: RefCell::new(None),
+        settings_window: RefCell::new(None),
+        password: RefCell::new(None),
+        #[cfg(feature = "rar")]
+        rar_volumes: RefCell::default(),
+        settings: RefCell::new(settings),
+        settings_file,
+        notice_timer: Timer::default(),
+        loading_timer: Timer::default(),
+        shell_touched: Cell::new(false),
+        summary: RefCell::new(None),
+        picking: Cell::new(false),
+        pick_wanted: Cell::new(false),
+        folder_opened: Cell::new(false),
+    });
+    APP.with(|a| *a.borrow_mut() = Some(app.clone()));
+
+    wire(&ui, &app);
+    // Read when it happens, so a change in Settings counts for a run
+    // already going.
+    app.runner.when_extracted(|| {
+        with_app(|app| {
+            if app.settings.borrow().after_extracting == AfterExtracting::OpenFolder
+                && !app.folder_opened.replace(true)
+            {
+                // The run's output, once, even when a nested queue just
+                // finished in folders inside it.
+                app.open_folder();
+            }
+        });
+    });
+    crate::password::host_in!(ui);
+    crate::replace::host_in!(ui);
+    if platform::SHELL_MENU {
+        // Reading the registry or the menu folders is disk work; the box
+        // fills in a moment later.
+        std::thread::spawn(|| {
+            let on =
+                zipagent_shell::Dirs::current().is_ok_and(|d| zipagent_shell::is_registered(&d));
+            post(move |app| {
+                if !app.shell_touched.get() {
+                    app.ui().set_shell_menu_on(on);
+                    if let Some(w) = app.settings_window.borrow().as_ref() {
+                        w.set_shell_menu_on(on);
+                    }
+                }
+            });
+        });
+    }
+    *drops.on_drop.borrow_mut() = Some(Box::new(|path| {
+        if let Some(app) = APP.with(|a| a.borrow().clone()) {
+            app.open(path);
+        }
+    }));
+    let weak = ui.as_weak();
+    *drops.on_hover.borrow_mut() = Some(Box::new(move |on| {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_drop_hover(on);
+        }
+    }));
+
+    if let Some(path) = archive {
+        app.open(path);
+    }
+    ui.show()?;
+    Ok(ui)
+}
+
+/// The About window, once it has been opened.
+pub fn about_window() -> Option<AboutWindow> {
+    APP.with(|a| {
+        a.borrow()
+            .as_ref()
+            .and_then(|app| app.about.borrow().as_ref().map(|w| w.clone_strong()))
+    })
+}
+
+/// The Settings window, once it has been opened.
+pub fn settings_window() -> Option<SettingsWindow> {
+    APP.with(|a| {
+        a.borrow().as_ref().and_then(|app| {
+            app.settings_window
+                .borrow()
+                .as_ref()
+                .map(|w| w.clone_strong())
+        })
+    })
+}
+
+/// Runs `f` with the app, for callbacks of windows the app owns, which
+/// would keep it alive forever if they held it.
+fn with_app(f: impl FnOnce(&Rc<App>)) {
+    if let Some(app) = APP.with(|a| a.borrow().clone()) {
+        f(&app);
+    }
+}
+
+fn wire(ui: &MainWindow, app: &Rc<App>) {
+    let a = app.clone();
+    ui.on_navigate_entry(move |row, right| {
+        let entries = a.entries.borrow();
+        match (entries.as_ref(), usize::try_from(row)) {
+            (Some(tree), Ok(index)) => tree.navigate(index, right) as i32,
+            _ => row,
+        }
+    });
+    let a = app.clone();
+    ui.on_toggle_entry(move |row, action| {
+        if let Some(tree) = a.entries.borrow().as_ref() {
+            tree.toggle(
+                row.max(0) as usize,
+                match action {
+                    1 => Some(true),
+                    -1 => Some(false),
+                    _ => None,
+                },
+            );
+        }
+    });
+    let a = app.clone();
+    ui.on_choose_entry(move |row, mode| {
+        let count = match (a.entries.borrow().as_ref(), usize::try_from(row)) {
+            (Some(tree), Ok(index)) => tree.choose(index, mode),
+            _ => return,
+        };
+        let ui = a.ui();
+        ui.set_selection_count(plural_count(count));
+        ui.set_selection_text(
+            ui.global::<Messages>()
+                .invoke_selection_count(text::count(count).into(), plural_count(count)),
+        );
+    });
+    let a = app.clone();
+    ui.on_drag_entries(move |row| a.drag_out(row));
+    let a = app.clone();
+    ui.on_extract_selected(move || a.extract_selected());
+    let a = app.clone();
+    ui.on_open_archive(move || a.pick_archive());
+    let a = app.clone();
+    ui.on_change_output(move || a.pick_output());
+    let a = app.clone();
+    ui.on_keep_free_edited(move |text| a.keep_free_edited(&text));
+    let a = app.clone();
+    ui.on_extract(move || a.extract());
+    let a = app.clone();
+    ui.on_extract_inside(move || a.extract_inside());
+    let a = app.clone();
+    ui.on_test(move || a.test());
+    let a = app.clone();
+    ui.on_pause(move || a.runner.pause());
+    let a = app.clone();
+    ui.on_resume(move || a.runner.retry());
+    let a = app.clone();
+    ui.on_skip_damaged(move || a.runner.skip_damaged());
+    let a = app.clone();
+    ui.on_open_folder(move || a.open_folder());
+    let a = app.clone();
+    ui.on_back(move || a.back());
+    let a = app.clone();
+    ui.on_about(move || a.show_about());
+    // The latest release carries the newer build; the app itself never
+    // connects to the network.
+    ui.on_check_for_updates(|| {
+        let _ = open::that_detached(platform::update_url());
+    });
+    let a = app.clone();
+    ui.on_verify_first_toggled(move || {
+        let on = a.ui().get_verify_first();
+        a.set_verify_first(on);
+    });
+    let a = app.clone();
+    ui.on_remove_archive_toggled(move || {
+        let keep = !a.ui().get_remove_archive();
+        a.set_keep_archive(keep);
+    });
+    let a = app.clone();
+    ui.on_shell_menu_toggled(move || {
+        let on = a.ui().get_shell_menu_on();
+        a.shell_menu_toggled(on, false);
+    });
+    let a = app.clone();
+    ui.on_open_settings(move || a.show_settings());
+    let a = app.clone();
+    ui.on_give_back(move || a.give_back());
+    let a = app.clone();
+    ui.on_quit(move || {
+        if a.runner.may_close() {
+            let _ = slint::quit_event_loop();
+        }
+    });
+    let a = app.clone();
+    ui.window().on_close_requested(move || {
+        if a.runner.may_close() {
+            let _ = slint::quit_event_loop();
+            CloseRequestResponse::HideWindow
+        } else {
+            CloseRequestResponse::KeepWindowShown
+        }
+    });
+}
+
+impl App {
+    fn ui(&self) -> MainWindow {
+        self.ui.upgrade().expect("the main window outlives its app")
+    }
+
+    fn next_generation(&self) -> u64 {
+        self.generation.set(self.generation.get() + 1);
+        self.generation.get()
+    }
+
+    fn next_plan_generation(&self) -> u64 {
+        self.plan_generation.set(self.plan_generation.get() + 1);
+        self.plan_generation.get()
+    }
+
+    fn open(&self, path: PathBuf) {
+        if self.runner.running() {
+            return;
+        }
+        self.runner.clear_queue();
+        self.runner.forget_request();
+        let ui = self.ui();
+        let generation = self.next_generation();
+        self.next_plan_generation();
+        *self.runner.task.borrow_mut() = None;
+        *self.summary.borrow_mut() = None;
+        show_task(&ui, TaskView::default());
+        ui.set_plan(PlanView::default());
+        ui.set_entries(ModelRc::default());
+        ui.set_selection_count(0);
+        *self.entries.borrow_mut() = None;
+        ui.set_archive_name(
+            path.file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .as_ref()
+                .into(),
+        );
+        ui.set_screen(Screen::Loading);
+        ui.set_loading_detail("".into());
+        // Opening a compressed tar reads all of it, which takes minutes for
+        // a large one; say how far it has got.
+        let reads = Arc::new(Reads::default());
+        // The run that follows reuses what this listing measures.
+        reads.remember_scans();
+        let (watched, weak, start) = (reads.clone(), ui.as_weak(), Instant::now());
+        self.loading_timer
+            .start(TimerMode::Repeated, Duration::from_millis(100), move || {
+                if let (Some(ui), Some(f)) = (weak.upgrade(), watched.fraction())
+                    && f < 1.0
+                    && start.elapsed() >= Duration::from_millis(500)
+                {
+                    ui.set_loading_detail(
+                        ui.global::<Messages>()
+                            .invoke_reading_archive((f * 100.0).floor() as i32),
+                    );
+                }
+            });
+        // Opening the same archive again, after a run, needn't ask again.
+        let same = self.archive.borrow().as_ref() == Some(&path);
+        let password = if same {
+            self.password
+                .borrow()
+                .clone()
+                .or_else(|| self.runner.password())
+        } else {
+            None
+        };
+        *self.archive.borrow_mut() = Some(path.clone());
+        *self.job.borrow_mut() = SharedJob::default();
+        self.output_chosen.set(false);
+
+        #[cfg(feature = "rar")]
+        let selected = {
+            let previous = self.rar_volumes.take();
+            if same { previous } else { Vec::new() }
+        };
+        std::thread::spawn(move || {
+            #[cfg(not(feature = "rar"))]
+            let mut password = password;
+            #[cfg(not(feature = "rar"))]
+            let result = load(&path, &mut password, &reads);
+            #[cfg(feature = "rar")]
+            let mut selection = RarSelection {
+                archive: path,
+                selected,
+                password,
+            };
+            #[cfg(feature = "rar")]
+            let result = if selection.selected.is_empty() {
+                load(&selection.archive, &mut selection.password, &reads)
+            } else {
+                selection.load(&reads)
+            };
+            post(move |app| {
+                #[cfg(feature = "rar")]
+                app.rar_loaded(generation, selection, result);
+                #[cfg(not(feature = "rar"))]
+                app.loaded(generation, result);
+            });
+        });
+    }
+
+    #[cfg(feature = "rar")]
+    fn rar_loaded(&self, generation: u64, selection: RarSelection, result: Result<Loaded>) {
+        if generation != self.generation.get() {
+            return;
+        }
+        match result {
+            Err(error) => {
+                use zipagent_core::archive::{MissingRarVolume, MovedRarVolume};
+
+                let expected = error
+                    .downcast_ref::<MissingRarVolume>()
+                    .map(|missing| &missing.expected)
+                    .or_else(|| {
+                        error
+                            .downcast_ref::<MovedRarVolume>()
+                            .map(|moved| &moved.expected)
+                    });
+                if let Some(expected) = expected {
+                    self.loading_timer.stop();
+                    self.pick_rar_volume(generation, selection, expected.clone());
+                } else {
+                    self.loaded(generation, Err(error));
+                }
+            }
+            Ok(loaded) => {
+                *self.rar_volumes.borrow_mut() = selection.selected;
+                self.loaded(generation, Ok(loaded));
+            }
+        }
+    }
+
+    #[cfg(feature = "rar")]
+    fn pick_rar_volume(&self, generation: u64, selection: RarSelection, expected: PathBuf) {
+        let answer = PICKED_RAR.with(|p| p.borrow().as_ref().map(|answer| answer(&expected)));
+        if let Some(answer) = answer {
+            self.rar_picked(generation, selection, expected, answer);
+            return;
+        }
+        let ui = self.ui();
+        let name = expected.file_name().unwrap_or_default().to_string_lossy();
+        let title = ui
+            .global::<Messages>()
+            .invoke_select_rar_volume(name.as_ref().into());
+        ui.set_loading_detail(title.clone());
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title(title.as_str())
+            .set_file_name(name.as_ref())
+            .set_parent(&ui.window().window_handle());
+        if let Some(dir) = selection
+            .selected
+            .last()
+            .and_then(|path| path.parent())
+            .or_else(|| expected.parent())
+        {
+            dialog = dialog.set_directory(dir);
+        }
+        let _ = slint::spawn_local(async move {
+            let answer = dialog
+                .pick_file()
+                .await
+                .map(|file| file.path().to_path_buf());
+            if let Some(app) = APP.with(|a| a.borrow().clone()) {
+                app.rar_picked(generation, selection, expected, answer);
+            }
+        });
+    }
+
+    #[cfg(feature = "rar")]
+    fn rar_picked(
+        &self,
+        generation: u64,
+        mut selection: RarSelection,
+        expected: PathBuf,
+        answer: Option<PathBuf>,
+    ) {
+        if generation != self.generation.get() {
+            return;
+        }
+        // Keep the earlier picks if the next choice is cancelled or fails to open.
+        self.rar_volumes
+            .borrow_mut()
+            .clone_from(&selection.selected);
+        let Some(path) =
+            answer.filter(|path| path.is_file() && path.file_name() == expected.file_name())
+        else {
+            let ui = self.ui();
+            ui.set_loading_detail("".into());
+            let name = expected.file_name().unwrap_or_default().to_string_lossy();
+            ui.set_error_text(
+                ui.global::<Messages>()
+                    .invoke_rar_volume_needed(name.as_ref().into()),
+            );
+            ui.set_screen(Screen::Error);
+            return;
+        };
+        selection
+            .selected
+            .retain(|p| p.file_name() != path.file_name());
+        selection.selected.push(path);
+        self.ui().set_loading_detail("".into());
+        std::thread::spawn(move || {
+            let result = selection.load(&Default::default());
+            post(move |app| app.rar_loaded(generation, selection, result));
+        });
+    }
+
+    fn loaded(&self, generation: u64, result: Result<Loaded>) {
+        if generation != self.generation.get() {
+            return;
+        }
+        self.loading_timer.stop();
+        let ui = self.ui();
+        ui.set_loading_detail("".into());
+        let loaded = match result {
+            Ok(l) => l,
+            Err(e) => {
+                ui.set_error_text(sentence(&format!("{e:#}")).into());
+                ui.set_screen(Screen::Error);
+                return;
+            }
+        };
+        ui.set_archive_name(loaded.name.as_str().into());
+        let archive = loaded.job.as_ref().map(|job| {
+            (
+                job.format_name.to_uppercase(),
+                job.item_count(),
+                job.storage.original_len(),
+            )
+        });
+        *self.summary.borrow_mut() = Some(Summary {
+            archive,
+            left: loaded.left,
+            total: loaded.total,
+        });
+        self.show_summary();
+        let tree = Rc::new(EntriesModel::new(loaded.entries));
+        ui.set_entries(ModelRc::from(tree.clone()));
+        *self.entries.borrow_mut() = Some(tree);
+        ui.set_mode(loaded.mode);
+        ui.set_relocated_rar(loaded.mode == Mode::Fresh && !self.selected_rar().is_empty());
+        ui.set_kept_only(
+            loaded.mode == Mode::Fresh
+                && loaded
+                    .job
+                    .as_ref()
+                    .is_some_and(Job::selected_rar_requires_keep),
+        );
+        ui.set_kept_run(loaded.kept);
+        ui.set_selection_count(0);
+        self.selected_run.set(loaded.selected);
+        // A half-extracted archive goes on where it started.
+        let output = match loaded.mode {
+            Mode::Fresh => self.settings.borrow().output_for(&loaded.output),
+            _ => loaded.output.clone(),
+        };
+        ui.set_output(output.display().to_string().into());
+        ui.set_screen(Screen::Opened);
+        *self.name.borrow_mut() = loaded.name;
+        *self.password.borrow_mut() = loaded.password;
+        self.mode.set(loaded.mode);
+        self.kept_run.set(loaded.kept);
+        *self.next_to.borrow_mut() = loaded.output;
+        *self.output.borrow_mut() = output;
+        *self.job.borrow_mut() = Arc::new(Mutex::new(loaded.job));
+        self.refresh_plan();
+    }
+
+    fn show_summary(&self) {
+        let summary = self.summary.borrow();
+        let Some(facts) = summary.as_ref() else {
+            return;
+        };
+        let ui = self.ui();
+        let messages = ui.global::<Messages>();
+        let mut parts = Vec::new();
+        if let Some((format, count, size)) = &facts.archive {
+            parts.push(
+                messages
+                    .invoke_archive_kind(format.as_str().into())
+                    .to_string(),
+            );
+            let entries =
+                messages.invoke_entry_count(text::count(*count).into(), plural_count(*count));
+            match facts.left {
+                None => {
+                    parts.push(human(*size));
+                    parts.push(entries.to_string());
+                }
+                Some(left) => parts.push(
+                    messages
+                        .invoke_remaining_summary(human(left).into(), entries)
+                        .to_string(),
+                ),
+            }
+        }
+        parts.push(
+            messages
+                .invoke_uncompressed_summary(human(facts.total).into())
+                .to_string(),
+        );
+        ui.set_summary(parts.join(" \u{b7} ").into());
+    }
+
+    /// The language in Settings; `""` follows the system. Windows the
+    /// right-click menu opens from now on read the saved choice too.
+    fn choose_language(&self, code: &str) {
+        let choice = (!code.is_empty()).then(|| code.to_string());
+        self.change_settings(|s| s.language = choice.clone());
+        locale::select(choice.as_deref());
+        let ui = self.ui();
+        locale::style(ui.global::<Theme>());
+        if let Some(w) = self.settings_window.borrow().as_ref() {
+            locale::style(w.global::<Theme>());
+        }
+        if let Some(w) = self.about.borrow().as_ref() {
+            locale::style(w.global::<Theme>());
+        }
+        // Text bound to @tr in the .slint files follows by itself; these were
+        // worded once from Rust and would stay in the old language.
+        show_shell_menu_label(&ui);
+        if let Some(w) = self.settings_window.borrow().as_ref() {
+            sw::show_languages(w, choice.as_deref());
+        }
+        self.show_summary();
+        // A task's view is worded again from the task as it stands, which a
+        // finished one, no longer ticking, needs. The task is not touched.
+        self.runner.redraw();
+        if self.runner.task.borrow().is_none() && ui.get_screen() == Screen::Opened {
+            // The plan's refusal and hint are worded when it is worked out.
+            self.refresh_plan();
+        }
+    }
+
+    fn refresh_plan(&self) {
+        let ui = self.ui();
+        if self.mode.get() == Mode::Orphan {
+            ui.set_plan(PlanView {
+                ready: true,
+                fits: true,
+                refusal: ui.global::<Messages>().invoke_no_entries(),
+                ..Default::default()
+            });
+            return;
+        }
+        let generation = self.next_plan_generation();
+        let job = self.job.borrow().clone();
+        let out = self.output.borrow().clone();
+        let resuming = self.mode.get() == Mode::Resume;
+        let keep = self.keeps_archive();
+        let keep_free = self.keep_free.get();
+        std::thread::spawn(move || {
+            let job = job.lock().expect("plan thread panicked");
+            let Some(job) = job.as_ref() else { return };
+            let refusal = job.in_place_refusal().filter(|_| !keep);
+            let plan = session::plan(job, &out, resuming, keep_free, keep);
+            let keep_hint = if plan.is_ok() { refusal.clone() } else { None };
+            let view = match plan {
+                Ok(plan) => match refusal {
+                    // Such as a solid RAR: it can only be extracted kept.
+                    Some(why) => PlanView {
+                        fits: false,
+                        refusal: why.into(),
+                        ..plan_view(&plan)
+                    },
+                    None => plan_view(&plan),
+                },
+                Err(e) => PlanView {
+                    ready: true,
+                    refusal: sentence(&format!("{e:#}")).into(),
+                    ..Default::default()
+                },
+            };
+            post(move |app| {
+                if generation == app.plan_generation.get() {
+                    let ui = app.ui();
+                    let mut view = view;
+                    if let Some(why) = keep_hint {
+                        view.refusal = ui
+                            .global::<Messages>()
+                            .invoke_keep_archive_hint(text::capitalise(&why).into());
+                    }
+                    ui.set_plan(view);
+                }
+            });
+        });
+    }
+
+    /// A fresh archive goes the way the box says; a half-extracted one the
+    /// way it started.
+    fn keeps_archive(&self) -> bool {
+        match self.mode.get() {
+            Mode::Fresh => {
+                let ui = self.ui();
+                ui.get_kept_only() || !ui.get_remove_archive()
+            }
+            _ => self.kept_run.get(),
+        }
+    }
+
+    fn keep_free_edited(&self, text: &str) {
+        let ui = self.ui();
+        match parse_gb(text) {
+            Some(bytes) => {
+                ui.set_keep_free_valid(true);
+                // The other window gets the text as typed; only the one being
+                // typed in may be left showing something invalid.
+                if let Some(w) = self.settings_window.borrow().as_ref() {
+                    w.set_keep_free(text.into());
+                    w.set_keep_free_valid(true);
+                }
+                self.set_keep_free(bytes);
+            }
+            None => ui.set_keep_free_valid(false),
+        }
+    }
+
+    /// The reserve, typed in the Settings window.
+    fn settings_keep_free_edited(&self, text: &str) {
+        let Some(w) = self
+            .settings_window
+            .borrow()
+            .as_ref()
+            .map(|w| w.clone_strong())
+        else {
+            return;
+        };
+        match parse_gb(text) {
+            Some(bytes) => {
+                w.set_keep_free_valid(true);
+                let ui = self.ui();
+                ui.set_keep_free(text.into());
+                ui.set_keep_free_valid(true);
+                self.set_keep_free(bytes);
+            }
+            None => w.set_keep_free_valid(false),
+        }
+    }
+
+    fn set_keep_free(&self, bytes: u64) {
+        self.keep_free.set(bytes);
+        self.change_settings(|s| s.keep_free = bytes);
+        self.refresh_plan();
+    }
+
+    fn set_verify_first(&self, on: bool) {
+        self.change_settings(|s| s.verify_first = on);
+        self.ui().set_verify_first(on);
+        self.show_choices();
+    }
+
+    fn set_keep_archive(&self, keep: bool) {
+        self.change_settings(|s| s.keep_archive = keep);
+        self.ui().set_remove_archive(!keep);
+        self.show_choices();
+        self.refresh_plan();
+    }
+
+    /// Brings the Settings window's controls in line with the settings.
+    fn show_choices(&self) {
+        if let Some(w) = self.settings_window.borrow().as_ref() {
+            sw::show_choices(w, &self.settings.borrow());
+        }
+    }
+
+    /// Every window, light or dark as chosen. The right-click windows read
+    /// the saved choice when they open.
+    fn choose_appearance(&self, appearance: Appearance) {
+        self.change_settings(|s| s.appearance = appearance);
+        let scheme = sw::color_scheme(appearance);
+        self.ui().global::<Palette>().set_color_scheme(scheme);
+        if let Some(w) = self.settings_window.borrow().as_ref() {
+            w.global::<Palette>().set_color_scheme(scheme);
+        }
+        if let Some(w) = self.about.borrow().as_ref() {
+            w.global::<Palette>().set_color_scheme(scheme);
+        }
+        self.show_choices();
+    }
+
+    fn choose_destination(&self, destination: Destination) {
+        if destination == Destination::NextToArchive {
+            self.pick_wanted.set(false);
+        }
+        let has_folder = self.settings.borrow().destination_folder.is_some();
+        if destination == Destination::Folder && !has_folder {
+            // Nothing to extract into yet; the choice holds once a folder is.
+            self.pick_default_folder();
+            return;
+        }
+        self.change_settings(|s| s.destination = destination);
+        self.show_choices();
+        self.follow_default_destination();
+    }
+
+    fn pick_default_folder(&self) {
+        self.pick_wanted.set(true);
+        // A second picker would race the first; the open one answers.
+        if self.picking.get() {
+            return;
+        }
+        let Some(w) = self
+            .settings_window
+            .borrow()
+            .as_ref()
+            .map(|w| w.clone_strong())
+        else {
+            return;
+        };
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title(w.invoke_destination_title().as_str())
+            .set_parent(&w.window().window_handle());
+        if let Some(dir) = self.settings.borrow().destination_folder.as_ref() {
+            dialog = dialog.set_directory(dir);
+        }
+        self.picking.set(true);
+        let _ = slint::spawn_local(async move {
+            let picked = dialog.pick_folder().await;
+            with_app(|app| {
+                app.picking.set(false);
+                if app.pick_wanted.replace(false) {
+                    app.set_default_folder(picked.map(|d| d.path().to_path_buf()));
+                } else {
+                    app.show_choices();
+                }
+            });
+        });
+    }
+
+    /// The folder picked for "Always in a folder". `None`, when the picker
+    /// was closed, keeps whatever was there.
+    fn set_default_folder(&self, folder: Option<PathBuf>) {
+        if let Some(dir) = folder {
+            self.change_settings(|s| {
+                s.destination = Destination::Folder;
+                s.destination_folder = Some(dir);
+            });
+            self.follow_default_destination();
+        }
+        // Puts the list back on "Next to the archive" if no folder came.
+        self.show_choices();
+    }
+
+    /// A fresh archive the person has not sent anywhere else moves to the
+    /// new default destination.
+    fn follow_default_destination(&self) {
+        let ui = self.ui();
+        if self.mode.get() != Mode::Fresh
+            || self.output_chosen.get()
+            || ui.get_screen() != Screen::Opened
+            || self.runner.task.borrow().is_some()
+        {
+            return;
+        }
+        let output = self.settings.borrow().output_for(&self.next_to.borrow());
+        ui.set_output(output.display().to_string().into());
+        *self.output.borrow_mut() = output;
+        self.refresh_plan();
+    }
+
+    /// Every setting back to its default and in effect, as if the app had
+    /// never been set up. The right-click menu is the system's, not a
+    /// setting, so it stays as it is.
+    fn reset_settings(&self) {
+        self.pick_wanted.set(false);
+        self.change_settings(|s| *s = Settings::default());
+        let defaults = Settings::default();
+        let ui = self.ui();
+        ui.set_keep_free(gb_text(defaults.keep_free).into());
+        ui.set_keep_free_valid(true);
+        ui.set_verify_first(defaults.verify_first);
+        ui.set_remove_archive(!defaults.keep_archive);
+        self.keep_free.set(defaults.keep_free);
+        self.choose_appearance(defaults.appearance);
+        self.choose_language("");
+        if let Some(w) = self.settings_window.borrow().as_ref() {
+            sw::show_all(w, &defaults);
+        }
+        self.follow_default_destination();
+        self.refresh_plan();
+    }
+
+    /// Opens the folder that holds the settings file, making it first if
+    /// nothing was saved yet.
+    fn show_settings_file(&self) {
+        let Some(dir) = self
+            .settings_file
+            .as_ref()
+            .and_then(|f| f.parent())
+            .map(Path::to_path_buf)
+        else {
+            return;
+        };
+        std::thread::spawn(move || {
+            if std::fs::create_dir_all(&dir).is_ok() {
+                let _ = open::that_detached(&dir);
+            }
+        });
+    }
+
+    fn show_settings(&self) {
+        let existing = self
+            .settings_window
+            .borrow()
+            .as_ref()
+            .map(|w| w.clone_strong());
+        let w = match existing {
+            Some(w) => w,
+            None => {
+                let Ok(w) = SettingsWindow::new() else { return };
+                locale::style(w.global::<Theme>());
+                let settings = self.settings.borrow().clone();
+                if settings.appearance != Appearance::System {
+                    w.global::<Palette>()
+                        .set_color_scheme(sw::color_scheme(settings.appearance));
+                }
+                sw::show_all(&w, &settings);
+                w.set_shell_menu_on(self.ui().get_shell_menu_on());
+                w.set_settings_path(
+                    self.settings_file
+                        .as_ref()
+                        .map(|f| f.display().to_string())
+                        .unwrap_or_default()
+                        .into(),
+                );
+                wire_settings(&w);
+                *self.settings_window.borrow_mut() = Some(w.clone_strong());
+                w
+            }
+        };
+        let _ = w.show();
+        // Opening it again brings the one already open to the front.
+        w.window().with_winit_window(|w| w.focus_window());
+    }
+
+    fn change_settings(&self, f: impl FnOnce(&mut Settings)) {
+        let mut settings = self.settings.borrow_mut();
+        let before = settings.clone();
+        f(&mut settings);
+        if let Some(file) = &self.settings_file {
+            settings.save(&before, file);
+        }
+    }
+
+    /// The right-click switch, flipped in the main window or, with
+    /// `in_settings`, in the Settings window, which then says how it went.
+    fn shell_menu_toggled(&self, on: bool, in_settings: bool) {
+        self.shell_touched.set(true);
+        self.ui().set_shell_menu_on(on);
+        if let Some(w) = self.settings_window.borrow().as_ref() {
+            w.set_shell_menu_on(on);
+            w.set_shell_notice("".into());
+        }
+        std::thread::spawn(move || {
+            let result = shell::set_menu(on);
+            post(move |app| {
+                let (text, bad) = match result {
+                    Ok(skipped) => {
+                        let ui = app.ui();
+                        let messages = ui.global::<Messages>();
+                        let mut text = if on {
+                            messages.invoke_menu_added()
+                        } else {
+                            messages.invoke_menu_removed()
+                        }
+                        .to_string();
+                        // macOS adds Quick Actions turned off; only the
+                        // person may turn them on.
+                        if on
+                            && matches!(platform::SHELL_MENU_NAME, platform::ShellMenuName::Finder)
+                        {
+                            text.push(' ');
+                            text.push_str(&messages.invoke_menu_added_finder());
+                        }
+                        // The other menus went through; say which one didn't.
+                        for line in &skipped {
+                            text.push(' ');
+                            text.push_str(&sentence(line));
+                        }
+                        (text, !skipped.is_empty())
+                    }
+                    Err(e) => {
+                        // Show the switch as it really is.
+                        app.ui().set_shell_menu_on(!on);
+                        if let Some(w) = app.settings_window.borrow().as_ref() {
+                            w.set_shell_menu_on(!on);
+                        }
+                        let text = if e.is::<zipagent_shell::NotInstalled>() {
+                            app.ui()
+                                .global::<Messages>()
+                                .invoke_menu_move_app()
+                                .to_string()
+                        } else {
+                            sentence(&format!("{e:#}"))
+                        };
+                        (text, true)
+                    }
+                };
+                let shown_in_settings = in_settings
+                    && app.settings_window.borrow().as_ref().is_some_and(|w| {
+                        w.set_shell_notice(text.as_str().into());
+                        w.set_shell_notice_bad(bad);
+                        w.window().is_visible()
+                    });
+                if !shown_in_settings {
+                    app.notify(&text, bad);
+                }
+            });
+        });
+    }
+
+    /// A short message at the bottom of the window that goes away by itself.
+    fn notify(&self, text: &str, bad: bool) {
+        let ui = self.ui();
+        ui.set_notice(text.into());
+        ui.set_notice_bad(bad);
+        let weak = ui.as_weak();
+        self.notice_timer
+            .start(TimerMode::SingleShot, Duration::from_secs(6), move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_notice("".into());
+                }
+            });
+    }
+
+    fn pick_archive(&self) {
+        if self.runner.running() {
+            return;
+        }
+        let ui = self.ui();
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title(ui.global::<Messages>().invoke_open_archive_title().as_str())
+            .add_filter(
+                ui.global::<Messages>().invoke_archives_filter().as_str(),
+                &picker_extensions(),
+            )
+            .add_filter(
+                ui.global::<Messages>().invoke_all_files_filter().as_str(),
+                &["*"],
+            )
+            .set_parent(&ui.window().window_handle());
+        if let Some(dir) = self.archive.borrow().as_ref().and_then(|a| a.parent()) {
+            dialog = dialog.set_directory(dir);
+        }
+        let _ = slint::spawn_local(async move {
+            if let Some(file) = dialog.pick_file().await
+                && let Some(app) = APP.with(|a| a.borrow().clone())
+            {
+                app.open(file.path().to_path_buf());
+            }
+        });
+    }
+
+    fn pick_output(&self) {
+        let ui = self.ui();
+        let current = self.output.borrow().clone();
+        // The default output doesn't exist yet; its parent always does, and
+        // looking that up needs no disk access on this thread.
+        let start = current.parent();
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title(ui.global::<Messages>().invoke_destination_title().as_str())
+            .set_parent(&ui.window().window_handle());
+        if let Some(dir) = start {
+            dialog = dialog.set_directory(dir);
+        }
+        let _ = slint::spawn_local(async move {
+            if let Some(dir) = dialog.pick_folder().await
+                && let Some(app) = APP.with(|a| a.borrow().clone())
+            {
+                app.set_output(dir.path().to_path_buf());
+            }
+        });
+    }
+
+    fn set_output(&self, dir: PathBuf) {
+        self.output_chosen.set(true);
+        self.ui().set_output(dir.display().to_string().into());
+        *self.output.borrow_mut() = dir;
+        self.refresh_plan();
+    }
+
+    fn extract(&self) {
+        let Some(archive) = self.archive.borrow().clone() else {
+            return;
+        };
+        if self.wait_for_drop() {
+            return;
+        }
+        self.runner.clear_queue();
+        let ui = self.ui();
+        let output = self.output.borrow().clone();
+        let keep = self.keeps_archive();
+        let request = Request::Extract {
+            archive,
+            // A resume must go where it started; the journal knows where.
+            // Only a folder picked in the dialog is the person's word.
+            output: match self.mode.get() {
+                Mode::Fresh if self.output_chosen.get() => Output::Named(output.clone()),
+                Mode::Fresh => Output::Computed(output.clone()),
+                _ => Output::Default,
+            },
+            keep_free: self.keep_free.get(),
+            verify_first: ui.get_verify_first(),
+            keep_archive: keep,
+            password: self.password.borrow().clone(),
+            here: false,
+            existing: self.settings.borrow().existing_files,
+            only: None,
+            nested: None,
+            selected_rar: self.selected_rar(),
+            skip_damaged: false,
+        };
+        let mut task = Task::extract(&self.name.borrow(), Some(&output), keep);
+        if self.mode.get() == Mode::Resume && self.selected_run.get() {
+            task = task.selecting();
+        }
+        self.start_extraction(task, request);
+    }
+
+    fn start_extraction(&self, task: Task, request: Request) {
+        self.runner.clear_queue();
+        // A new run may open the folder once more.
+        self.folder_opened.set(false);
+        // On Windows our read handle would block the exclusive one the
+        // extraction takes, so the worker closes it first, waiting out any
+        // plan still being worked out. A compressed tar was decoded whole to
+        // list it; what that measured goes on to the run, which would
+        // otherwise decode it all again under "Checking disk space".
+        let job = self.job.replace(SharedJob::default());
+        self.runner.start_after(
+            move |counters| {
+                let scan = job
+                    .lock()
+                    .ok()
+                    .and_then(|mut j| j.take())
+                    .and_then(|j| j.storage.reads().scanned());
+                counters.reading.keep_scan(scan);
+            },
+            task,
+            request,
+        );
+    }
+
+    /// Asks where the rows chosen in the tree go, starting where the whole
+    /// archive would, then extracts only those, keeping the archive
+    /// whatever "Remove the archive during extraction" says.
+    fn extract_selected(&self) {
+        if self.runner.running() || self.mode.get() != Mode::Fresh {
+            return;
+        }
+        let chosen = match self.entries.borrow().as_ref() {
+            Some(tree) => tree.chosen(),
+            None => return,
+        };
+        if chosen.is_empty() {
+            return;
+        }
+        let Some(archive) = self.archive.borrow().clone() else {
+            return;
+        };
+        let only: Vec<PathBuf> = chosen.into_iter().map(PathBuf::from).collect();
+        if let Some(answer) = PICKED.with(|p| p.borrow().as_ref().map(|f| f())) {
+            if let Some(dir) = answer {
+                self.extract_only(&archive, only, dir);
+            }
+            return;
+        }
+        let ui = self.ui();
+        let output = self.output.borrow().clone();
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title(ui.global::<Messages>().invoke_destination_title().as_str())
+            .set_parent(&ui.window().window_handle());
+        // The destination itself may not exist yet; its parent does.
+        if let Some(dir) = output.parent() {
+            dialog = dialog.set_directory(dir);
+        }
+        let _ = slint::spawn_local(async move {
+            if let Some(dir) = dialog.pick_folder().await {
+                with_app(|app| app.extract_only(&archive, only, dir.path().to_path_buf()));
+            }
+        });
+    }
+
+    /// `archive` is the one open when the folder was asked for: the picker
+    /// may not block the window, and the paths belong to that archive.
+    fn extract_only(&self, archive: &Path, only: Vec<PathBuf>, output: PathBuf) {
+        if self.runner.running()
+            || self.mode.get() != Mode::Fresh
+            || self.archive.borrow().as_deref() != Some(archive)
+            || self.wait_for_drop()
+        {
+            return;
+        }
+        let request = Request::Extract {
+            archive: archive.to_path_buf(),
+            output: Output::Named(output.clone()),
+            keep_free: self.keep_free.get(),
+            verify_first: self.ui().get_verify_first(),
+            keep_archive: true,
+            password: self.password.borrow().clone(),
+            here: false,
+            existing: self.settings.borrow().existing_files,
+            only: Some(only),
+            nested: None,
+            selected_rar: self.selected_rar(),
+            skip_damaged: false,
+        };
+        let task = Task::extract(&self.name.borrow(), Some(&output), true).selecting();
+        self.start_extraction(task, request);
+    }
+
+    /// Entries dragged out are still being extracted from the archive, which
+    /// a run must not change or journal under them: says so and returns true.
+    fn wait_for_drop(&self) -> bool {
+        if !drag::busy() {
+            return false;
+        }
+        let text = self.ui().global::<Messages>().invoke_drag_busy();
+        self.notify(&text, true);
+        true
+    }
+
+    /// The press on `row` moved far enough to be a drag: hands the rows it
+    /// takes to the system, to drop in a folder. Only for an archive nothing
+    /// was extracted from yet, while nothing runs, like "Extract selected…".
+    fn drag_out(&self, row: i32) {
+        if !platform::DRAG_OUT && DRAGGED.with(|d| d.borrow().is_none()) {
+            return;
+        }
+        if self.runner.running() || self.mode.get() != Mode::Fresh || self.ui().get_relocated_rar()
+        {
+            return;
+        }
+        let Some(archive) = self.archive.borrow().clone() else {
+            return;
+        };
+        let picked = match (self.entries.borrow().as_ref(), usize::try_from(row)) {
+            (Some(tree), Ok(index)) => tree.dragged(index),
+            _ => None,
+        };
+        let Some((paths, size, chosen)) = picked else {
+            return;
+        };
+        let ui = self.ui();
+        if let Some(limit) = platform::DRAG_LIMIT
+            && size > limit
+        {
+            let text = ui
+                .global::<Messages>()
+                .invoke_drag_too_large(human(limit).into());
+            self.notify(&text, true);
+            return;
+        }
+        ui.set_drag_chosen(chosen);
+        ui.set_drag_row(row);
+        let watched = DRAGGED.with(|d| match d.borrow().as_ref() {
+            Some(watch) => {
+                watch(paths.iter().map(|(p, _)| p.clone()).collect());
+                true
+            }
+            None => false,
+        });
+        if watched {
+            drag_ended();
+            return;
+        }
+        let drag = Drag {
+            source: drag::Source {
+                archive,
+                password: self.password.borrow().clone(),
+                keep_free: self.keep_free.get(),
+            },
+            entries: paths
+                .into_iter()
+                .map(|(path, dir)| Dragged {
+                    path: PathBuf::from(path),
+                    dir,
+                })
+                .collect(),
+        };
+        if !platform::drag_out(ui.window(), drag) {
+            drag_ended();
+        }
+    }
+
+    /// Queues the archives this run left in the output, each into its own
+    /// folder next to it. Only the files the run wrote are considered, so a
+    /// file that was already there is never extracted as if it were new.
+    fn extract_inside(&self) {
+        let (nested, written) = self
+            .runner
+            .task
+            .borrow()
+            .as_ref()
+            .map(|t| (t.nested.clone(), t.written.clone()))
+            .unwrap_or_default();
+        let nested: Vec<PathBuf> = nested
+            .into_iter()
+            .filter(|p| zipagent_core::archive::nested_kind(p).is_some())
+            .collect();
+        if nested.is_empty() {
+            return;
+        }
+        let keep = self
+            .runner
+            .task
+            .borrow()
+            .as_ref()
+            .map(Task::keeps_archive)
+            .unwrap_or_else(|| self.keeps_archive());
+        let keep_free = self
+            .runner
+            .keep_free()
+            .unwrap_or_else(|| self.keep_free.get());
+        let verify_first = self.ui().get_verify_first();
+        let password = self.password.borrow().clone();
+        let jobs = nested
+            .iter()
+            .map(|path| {
+                let (task, mut request) = crate::task_window::nested_job(
+                    path,
+                    written.clone(),
+                    keep,
+                    keep_free,
+                    verify_first,
+                );
+                if let Some(p) = &password {
+                    request.set_password(p.clone());
+                }
+                (task, request)
+            })
+            .collect();
+        self.runner.start_queue(jobs);
+    }
+
+    /// Stops a half-done extraction for good and makes the archive whole.
+    fn give_back(&self) {
+        if self.runner.running() {
+            return;
+        }
+        let Some(archive) = self
+            .runner
+            .archive()
+            .or_else(|| self.archive.borrow().clone())
+        else {
+            return;
+        };
+        let name = self
+            .runner
+            .task
+            .borrow()
+            .as_ref()
+            .map_or_else(|| self.name.borrow().clone(), |t| t.name().to_string());
+        self.runner.clear_queue();
+        // Restore writes to the archive, so our read handle goes first, as
+        // for an extraction.
+        let job = self.job.replace(SharedJob::default());
+        self.runner.start_after(
+            move |_| drop(job.lock().map(|mut j| j.take())),
+            Task::restore(&name),
+            Request::Restore { archive },
+        );
+    }
+
+    fn test(&self) {
+        let Some(archive) = self.archive.borrow().clone() else {
+            return;
+        };
+        self.runner.clear_queue();
+        #[cfg(feature = "rar")]
+        if !self.rar_volumes.borrow().is_empty() {
+            let request = Request::TestRar {
+                archive,
+                selected: self.rar_volumes.borrow().clone(),
+                password: self.password.borrow().clone(),
+            };
+            self.runner.start(Task::test(&self.name.borrow()), request);
+            return;
+        }
+        let request = Request::Test {
+            archive,
+            password: self.password.borrow().clone(),
+        };
+        self.runner.start(Task::test(&self.name.borrow()), request);
+    }
+
+    fn selected_rar(&self) -> Vec<PathBuf> {
+        #[cfg(feature = "rar")]
+        return self.rar_volumes.borrow().clone();
+        #[cfg(not(feature = "rar"))]
+        Vec::new()
+    }
+
+    fn back(&self) {
+        self.runner.clear_queue();
+        let was_test = self
+            .runner
+            .task
+            .borrow()
+            .as_ref()
+            .is_some_and(|t| t.view.is_test);
+        // A test only reads, so the archive is as it was.
+        if was_test {
+            *self.runner.task.borrow_mut() = None;
+            show_task(&self.ui(), TaskView::default());
+            // The language may have changed while the test was on screen.
+            self.refresh_plan();
+            return;
+        }
+        // Anything else may have changed the archive: look again. The path
+        // is copied out first, since opening replaces it.
+        let path = self
+            .runner
+            .archive()
+            .or_else(|| self.archive.borrow().clone());
+        if let Some(path) = path {
+            self.open(path);
+        }
+    }
+
+    /// The run's output, not the last nested archive's folder. The "After
+    /// extracting" setting opens this once per run.
+    fn open_folder(&self) {
+        let task = self.runner.task.borrow();
+        if let Some(out) = task.as_ref().and_then(|t| t.output.clone()) {
+            let _ = open::that_detached(out);
+        }
+    }
+
+    fn show_about(&self) {
+        let mut about = self.about.borrow_mut();
+        if about.is_none() {
+            let Ok(w) = AboutWindow::new() else { return };
+            locale::style(w.global::<Theme>());
+            let appearance = self.settings.borrow().appearance;
+            if appearance != Appearance::System {
+                w.global::<Palette>()
+                    .set_color_scheme(sw::color_scheme(appearance));
+            }
+            w.set_version(env!("CARGO_PKG_VERSION").into());
+            w.on_open_link(|| {
+                let _ = open::that_detached(REPO);
+            });
+            let weak = w.as_weak();
+            w.on_dismiss(move || {
+                if let Some(w) = weak.upgrade() {
+                    let _ = w.hide();
+                }
+            });
+            *about = Some(w);
+        }
+        if let Some(w) = about.as_ref() {
+            let _ = w.show();
+        }
+    }
+}
+
+fn show_shell_menu_label(ui: &MainWindow) {
+    ui.set_shell_menu_label(match platform::SHELL_MENU_NAME {
+        platform::ShellMenuName::Explorer => ui.global::<Messages>().invoke_shell_explorer(),
+        platform::ShellMenuName::Finder => ui.global::<Messages>().invoke_shell_finder(),
+        platform::ShellMenuName::Files => ui.global::<Messages>().invoke_shell_files(),
+    });
+}
+
+/// Each control of the Settings window calls the app, found through
+/// [`with_app`] so the window doesn't keep it alive.
+fn wire_settings(w: &SettingsWindow) {
+    w.on_choose_language(|i| with_app(|app| app.choose_language(sw::language_code(i))));
+    w.on_choose_appearance(|i| with_app(|app| app.choose_appearance(sw::appearance(i))));
+    w.on_choose_after(|i| {
+        with_app(|app| {
+            app.change_settings(|s| s.after_extracting = sw::after_extracting(i));
+            app.show_choices();
+        })
+    });
+    let weak = w.as_weak();
+    w.on_close_when_done_toggled(move || {
+        let on = weak.upgrade().is_some_and(|w| w.get_close_when_done());
+        with_app(|app| {
+            app.change_settings(|s| s.close_when_done = on);
+            app.show_choices();
+        });
+    });
+    let weak = w.as_weak();
+    w.on_remove_archive_toggled(move || {
+        let keep = !weak.upgrade().is_some_and(|w| w.get_remove_archive());
+        with_app(|app| app.set_keep_archive(keep));
+    });
+    let weak = w.as_weak();
+    w.on_verify_first_toggled(move || {
+        let on = weak.upgrade().is_some_and(|w| w.get_verify_first());
+        with_app(|app| app.set_verify_first(on));
+    });
+    w.on_keep_free_edited(|text| with_app(|app| app.settings_keep_free_edited(&text)));
+    w.on_choose_destination(|i| with_app(|app| app.choose_destination(sw::destination(i))));
+    w.on_browse_destination(|| with_app(|app| app.pick_default_folder()));
+    w.on_choose_existing(|i| {
+        with_app(|app| {
+            app.change_settings(|s| s.existing_files = sw::existing(i));
+            app.show_choices();
+        })
+    });
+    let weak = w.as_weak();
+    w.on_shell_menu_toggled(move || {
+        let on = weak.upgrade().is_some_and(|w| w.get_shell_menu_on());
+        with_app(|app| app.shell_menu_toggled(on, true));
+    });
+    w.on_show_settings_file(|| with_app(|app| app.show_settings_file()));
+    w.on_reset(|| with_app(|app| app.reset_settings()));
+    let weak = w.as_weak();
+    w.on_close_requested(move || {
+        if let Some(w) = weak.upgrade() {
+            let _ = w.hide();
+        }
+    });
+}
+
+/// Shows `view` in the main window. File > Open has a property of its own:
+/// bound to `task.phase`, Windows' native menu bar was rebuilt on every
+/// progress tick, which made the whole window flash during a run (#123).
+fn show_task(ui: &MainWindow, view: TaskView) {
+    ui.set_can_open(matches!(
+        view.phase,
+        crate::Phase::Idle | crate::Phase::Done
+    ));
+    ui.set_task(view);
+}

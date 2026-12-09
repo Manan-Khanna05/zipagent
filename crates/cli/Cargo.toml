@@ -1,0 +1,97 @@
+[package]
+name = "zipagent"
+description = "Extract huge archives in place: the archive shrinks as its files are extracted, so you only need room for the output."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+keywords = ["zip", "extract", "archive", "unzip", "disk-space"]
+categories = ["command-line-utilities", "compression", "filesystem"]
+
+[dependencies]
+zipagent-core.workspace = true
+anstream = "1.0.0"
+anstyle = "1.0.14"
+anyhow.workspace = true
+clap = { version = "4", features = ["derive", "env"] }
+clap_complete = "4.6.11"
+clap_mangen = "0.3.3"
+ctrlc = "3.5.2"
+indicatif = "0.18.6"
+rpassword = "7.5.4"
+serde.workspace = true
+serde_json.workspace = true
+time = { version = "0.3.55", features = ["formatting"] }
+
+[features]
+# RAR archives, through UnRAR's C++ source and its own license; see
+# zipagent-core. Off by default, on in the release builds.
+rar = ["zipagent-core/rar"]
+
+# `cargo binstall zipagent` downloads the release build for the target
+# instead of compiling, RAR support included. Each target names its file on
+# the GitHub release and where the program sits inside it.
+[package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/zipagent-x86_64-linux.tar.gz"
+bin-dir = "zipagent-x86_64-linux/{ bin }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-musl]
+pkg-url = "{ repo }/releases/download/v{ version }/zipagent-x86_64-linux.tar.gz"
+bin-dir = "zipagent-x86_64-linux/{ bin }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.aarch64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/zipagent-aarch64-linux.tar.gz"
+bin-dir = "zipagent-aarch64-linux/{ bin }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.aarch64-unknown-linux-musl]
+pkg-url = "{ repo }/releases/download/v{ version }/zipagent-aarch64-linux.tar.gz"
+bin-dir = "zipagent-aarch64-linux/{ bin }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/zipagent-x86_64-macos.tar.gz"
+bin-dir = "zipagent-x86_64-macos/{ bin }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.aarch64-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/zipagent-aarch64-macos.tar.gz"
+bin-dir = "zipagent-aarch64-macos/{ bin }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-url = "{ repo }/releases/download/v{ version }/zipagent-x86_64-windows.zip"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "zip"
+
+[build-dependencies]
+# Only used when the target is Windows; see build.rs.
+winresource = { version = "0.1.34", default-features = false }
+
+[dev-dependencies]
+# Writes the .tar.gz test archives and the RAR 4 volumes; already in the tree.
+crc32fast = "1.5.3"
+flate2 = "1.1.10"
+# Writes the .tar.xz test archives, same crate the format decodes with.
+# The tests need the encoder and the xz container half; core does not.
+lzma-rust2 = { version = "0.26.0", default-features = false, features = [
+    "std",
+    "optimization",
+    "encoder",
+    "xz",
+] }
+# `zstd` is for the Zstandard blocks the codec tests write; core already
+# builds the decoder.
+sevenz-rust2 = { version = "0.27.0", default-features = false, features = ["compress", "zstd"] }
+# Checks pack's round trip file by file; already in the tree through zip.
+sha2 = "0.11.1"
+tar.workspace = true
+tempfile.workspace = true
+# Writes the .tar.zst test archives, same crate the format decodes with.
+zstd.workspace = true
+zip.workspace = true

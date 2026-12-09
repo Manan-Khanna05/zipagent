@@ -1,0 +1,34 @@
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize]
+
+# Nothing here writes to the repository, so start from zero and grant per job.
+permissions: {}
+
+# Titles follow conventional commits because we squash-merge, so the PR title
+# becomes the commit message on main. Scopes are optional, `fix(journal):` and
+# plain `fix:` both pass.
+jobs:
+  semantic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: amannn/action-semantic-pull-request@c5e23b7e584519ee15caa684cf60d056aa9f035f # v6.1.3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            docs
+            refactor
+            perf
+            test
+            build
+            ci
+            chore
+            revert
