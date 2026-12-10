@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.config import get_settings
-from app.routers import checkout, devices, health, pricing, webhooks
+from app.routers import checkout, devices, health, pricing, subscriptions, webhooks
 
 # Reject oversized bodies early (spec 15: request-size limits). Paddle webhooks
 # are small; a generous cap still blocks abuse.
@@ -57,6 +57,7 @@ def create_app() -> FastAPI:
     app.include_router(checkout.router)
     app.include_router(pricing.router)
     app.include_router(devices.router)
+    app.include_router(subscriptions.router)
     app.include_router(webhooks.router)
     return app
 

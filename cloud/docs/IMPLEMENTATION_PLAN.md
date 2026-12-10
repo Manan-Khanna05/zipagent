@@ -74,9 +74,35 @@ Target of this scaffold.
 - [blocked] Live issuance needs the webhook-confirmed subscription + signing
   key (dev key works today; prod needs KMS).
 
-## Milestone 4 - India UPI Autopay / RBI e-mandate (spec part 11) [blocked]
-- Verify CURRENT RBI + Paddle limits at implementation time (do not hardcode).
-  Mandate auth, pre-debit notifications, pending->capture, renewal/failure.
+## Milestone 4 - India UPI Autopay / RBI e-mandate (spec part 11)
+Limits re-verified 2026-12-10 against current RBI + Paddle docs (Paddle UPI
+Autopay GA). See cloud/docs/UPI_AUTOPAY.md for sources and the division of
+responsibility. Paddle (MoR) performs the e-mandate mechanics: UPI-PIN mandate
+authorization at checkout, the RBI pre-debit notification (>=24h before a
+renewal), deferred capture (pending->capture), and NPCI ceiling enforcement.
+- [done] UPI rules service (app/services/upi.py), pure + unit-tested: the
+  recurring-item checkout ceiling (INR + India + under the per-renewal ceiling,
+  else Paddle silently drops UPI), payment-method extraction from the Paddle
+  transaction payload, the re-authorization decision (a fixed UPI mandate cannot
+  be silently retried/raised), and the proration mode (UPI defers to the next
+  billing period; immediate proration fails the mandate).
+- [done] Ceilings overridable via Settings (upi_recurring_cap_minor /
+  upi_per_txn_cap_minor) so they track RBI changes without a code change; NOT
+  compiled into the exe. Defaults: 15,000 INR per renewal, 1,00,000 INR per txn.
+- [done] Checkout surfaces upi_available + reason (POST /v1/checkout) so a
+  mispriced INR plan fails loudly instead of silently losing UPI; card and other
+  methods are unaffected.
+- [done] Webhook reconcile learns subscriptions.payment_method (migration 0004)
+  from transaction events, and now resolves the subscription id from a
+  transaction event's subscription_id (previously only subscription events
+  matched), so UPI dunning is driven correctly.
+- [done] Re-authorization path: GET /v1/subscriptions/me (status +
+  reauth_required) and POST /v1/subscriptions/{id}/reauthorize, which starts a
+  fresh mandate checkout for a past_due UPI subscription.
+- [blocked] Live mandate/renewal/pre-debit flows need the sandbox keys + INR
+  price ids wired (PADDLE_SANDBOX_SETUP.md); not yet exercised end to end.
+- [todo] Paddle Retain dunning prompts and customer email on a lapsed mandate
+  (ties into the M2 email TODO and M5 dashboard).
 
 ## Milestone 5 - Dashboards (spec parts 13, 14)
 - [todo] Customer web dashboard (ZipAgent dark/violet theme): Overview,
@@ -97,5 +123,6 @@ Target of this scaffold.
 ## Known limitations (today)
 - Not production-ready: no live Paddle calls validated, no KMS, no signing cert,
   no deployed infra. Live integration/e2e/security tests have NOT run.
-- UPI Autopay limits must be re-verified against current RBI/Paddle docs.
+- UPI Autopay limits were verified 2026-12-10; re-verify before launch and keep
+  the Settings ceilings in step with any RBI change.
 - Do not advertise unimplemented Pro/Power features; mark them "future".

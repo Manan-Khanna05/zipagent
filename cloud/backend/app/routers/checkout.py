@@ -33,6 +33,9 @@ class CheckoutResponse(BaseModel):
     currency: str
     plan_id: str
     billing_cycle: str
+    # Whether India UPI Autopay will be offered at this checkout (spec 11).
+    upi_available: bool = False
+    upi_reason: str | None = None
 
 
 @router.post("", response_model=CheckoutResponse)
@@ -56,6 +59,7 @@ async def start_checkout(
             paddle_customer_id=None,
             price=resolved,
             idempotency_key=body.idempotency_key,
+            country=body.country_code,
         )
     except PaddleNotConfigured as exc:
         # Honest failure: no sandbox credentials yet. Never fabricate a URL.
@@ -69,4 +73,6 @@ async def start_checkout(
         currency=resolved.currency,
         plan_id=resolved.plan_id,
         billing_cycle=resolved.billing_cycle,
+        upi_available=result.upi_available,
+        upi_reason=result.upi_reason,
     )

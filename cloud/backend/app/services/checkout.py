@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from app.config import Settings
 from app.paddle_client import PaddleClient
+from app.services import upi
 from app.services.pricing import ResolvedPrice
 
 
@@ -21,6 +22,10 @@ class CheckoutResult:
     transaction_id: str
     checkout_url: str | None
     price: ResolvedPrice
+    # Whether Paddle will present India UPI Autopay for this checkout (spec 11),
+    # and if not, why. Informational: card and other methods are unaffected.
+    upi_available: bool = False
+    upi_reason: str | None = None
 
 
 async def create_checkout(
@@ -31,6 +36,7 @@ async def create_checkout(
     paddle_customer_id: str | None,
     price: ResolvedPrice,
     idempotency_key: str,
+    country: str | None = None,
 ) -> CheckoutResult:
     """Create a Paddle transaction for the resolved price.
 
@@ -52,10 +58,22 @@ async def create_checkout(
     if paddle_customer_id:
         payload["customer_id"] = paddle_customer_id
 
+    # A subscription checkout always contains a recurring item, so the UPI
+    # per-renewal ceiling applies.
+    eligibility = upi.upi_eligibility(
+        currency=price.currency,
+        amount_minor=price.amount_minor,
+        has_recurring_item=True,
+        country=country,
+        recurring_cap_minor=settings.upi_recurring_cap_minor,
+    )
+
     data = await paddle.create_transaction(payload)
     checkout = data.get("checkout") or {}
     return CheckoutResult(
         transaction_id=data.get("id", ""),
         checkout_url=checkout.get("url"),
         price=price,
+        upi_available=eligibility.available,
+        upi_reason=eligibility.reason,
     )

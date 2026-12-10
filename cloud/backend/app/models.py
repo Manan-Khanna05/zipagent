@@ -111,6 +111,9 @@ class Subscription(TimestampMixin, Base):
     current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Disclosed grace deadline after a failed payment (spec 10); null otherwise.
     grace_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Payment method learned from Paddle (e.g. "upi", "card"); drives UPI-specific
+    # dunning/re-authorization (spec 11). Null until the first paid transaction.
+    payment_method: Mapped[str | None] = mapped_column(String(16), nullable=True)
     cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # Authoritative-state ordering for out-of-order webhook reconciliation.
     last_event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

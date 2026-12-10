@@ -77,3 +77,24 @@ def test_unconfigured_secret_rejected():
         verify_signature(
             raw_body=BODY, signature_header=_sign(1, BODY), secret="", tolerance_seconds=300, now=1
         )
+
+
+# --- reconcile sub-id resolution (spec parts 10, 11) ------------------------
+
+from app.services.webhooks import subscription_id_of  # noqa: E402
+
+
+def test_subscription_id_from_subscription_event():
+    # Subscription events carry the subscription id as data.id.
+    assert subscription_id_of({"id": "sub_123"}) == "sub_123"
+
+
+def test_subscription_id_from_transaction_event():
+    # Transaction events carry the subscription id as subscription_id; data.id is
+    # the transaction id and must not be used to look up the subscription.
+    data = {"id": "txn_999", "subscription_id": "sub_123"}
+    assert subscription_id_of(data) == "sub_123"
+
+
+def test_subscription_id_none_when_absent():
+    assert subscription_id_of({}) is None

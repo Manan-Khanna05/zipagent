@@ -44,6 +44,13 @@ class Settings(BaseSettings):
 
     geoip_db_path: str = ""
 
+    # India UPI Autopay ceilings in minor units (paise). Defaults mirror the
+    # current RBI/Paddle values (see app.services.upi); overridable so they can
+    # track RBI changes without a code change. 15,000 INR per-renewal ceiling,
+    # 1,00,000 INR hard per-transaction ceiling.
+    upi_recurring_cap_minor: int = 15_000 * 100
+    upi_per_txn_cap_minor: int = 100_000 * 100
+
     @property
     def paddle_api_base(self) -> str:
         return PADDLE_API_BASE.get(self.paddle_env, PADDLE_API_BASE["sandbox"])

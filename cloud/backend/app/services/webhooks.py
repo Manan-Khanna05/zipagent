@@ -17,11 +17,20 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Subscription, WebhookEvent
-from app.services import lifecycle
+from app.services import lifecycle, upi
 
 
 class DuplicateEvent(Exception):
     """The event id has already been stored."""
+
+
+def subscription_id_of(data: dict) -> str | None:
+    """The subscription id an event refers to.
+
+    Transaction events carry it as ``subscription_id`` (``data.id`` there is the
+    transaction id); subscription events carry it as ``id``.
+    """
+    return data.get("subscription_id") or data.get("id")
 
 
 def _parse_dt(value: str | None) -> datetime | None:
@@ -75,7 +84,7 @@ async def reconcile_subscription(session: AsyncSession, event: WebhookEvent) -> 
     """
     body = json.loads(event.raw_body)
     data = body.get("data", {})
-    paddle_sub_id = data.get("id")
+    paddle_sub_id = subscription_id_of(data)
     if not paddle_sub_id:
         return
 
@@ -100,6 +109,12 @@ async def reconcile_subscription(session: AsyncSession, event: WebhookEvent) -> 
         sub.billing_cycle = (first_price.get("billing_cycle") or {}).get("interval")
         unit = first_price.get("unit_price") or {}
         sub.billing_currency = unit.get("currency_code")
+
+    # Learn the payment method from transaction events (subscription events carry
+    # no payments[]); it drives UPI-specific dunning/re-authorization (spec 11).
+    payment_method = upi.extract_payment_method(data)
+    if payment_method:
+        sub.payment_method = payment_method
 
     period_end = _parse_dt((data.get("current_billing_period") or {}).get("ends_at"))
 

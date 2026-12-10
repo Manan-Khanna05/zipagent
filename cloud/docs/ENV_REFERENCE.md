@@ -23,6 +23,8 @@ inject these from a managed secret store (never a file in git).
 | `ZA_GEOIP_DB_PATH` | no | `/data/GeoLite2-Country.mmdb` | For server-side country detection. Falls back to `Accept-Language`/manual override. |
 | `ZA_CORS_ALLOWLIST` | yes | `https://app.zipagent.dev` | Comma-separated exact origins. No wildcard in prod. |
 | `ZA_RATE_LIMIT_PER_MINUTE` | no | `60` | Default per-IP limit on sensitive endpoints. |
+| `ZA_UPI_RECURRING_CAP_MINOR` | no | `1500000` | India UPI Autopay per-renewal ceiling in paise (default 15,000 INR). Keep in step with current RBI rules. |
+| `ZA_UPI_PER_TXN_CAP_MINOR` | no | `10000000` | India UPI hard per-transaction ceiling in paise (default 1,00,000 INR). |
 
 ## Generating a dev signing key
 
