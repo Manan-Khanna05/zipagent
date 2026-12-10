@@ -51,6 +51,12 @@ class User(TimestampMixin, Base):
     # Paddle customer id (ctm_...), set after the first checkout.
     paddle_customer_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # RBAC for the admin dashboard (spec part 14): "user" | "admin".
+    role: Mapped[str] = mapped_column(String(16), nullable=False, default="user")
+    # TOTP second factor for admin accounts. Secret is set at enrollment and MFA
+    # is required before an admin token is issued once enabled.
+    mfa_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    mfa_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
     subscriptions: Mapped[list["Subscription"]] = relationship(back_populates="user")
     devices: Mapped[list["Device"]] = relationship(back_populates="user")

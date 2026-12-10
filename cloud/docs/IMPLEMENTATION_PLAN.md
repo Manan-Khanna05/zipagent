@@ -105,11 +105,28 @@ renewal), deferred capture (pending->capture), and NPCI ceiling enforcement.
   (ties into the M2 email TODO and M5 dashboard).
 
 ## Milestone 5 - Dashboards (spec parts 13, 14)
-- [todo] Customer web dashboard (ZipAgent dark/violet theme): Overview,
-  Subscription, Billing History, Devices, Account. Use Paddle Customer Portal
-  where it already covers an operation.
-- [todo] Admin dashboard: MFA + RBAC, audit-logged, MRR/ARR/churn, country/
-  currency sales, device + webhook health, manual entitlement correction.
+Done 2026-12-10. React + Vite + TypeScript SPA under cloud/dashboard (ZipAgent
+dark/violet theme), plus backend account/admin APIs, admin MFA (RFC 6238 TOTP),
+RBAC, and per-currency metrics. Dashboard builds clean (`npm run build`); backend
+69 tests pass. End-to-end setup consolidated in cloud/docs/SETUP.md.
+- [done] Backend: TOTP (app/security/totp.py), per-currency MRR/ARR/revenue +
+  churn (app/services/metrics.py), argon2 password hashing + role/amr JWT claims
+  + require_admin dependency (app/auth.py), User.role/mfa_* columns (migration
+  0005), customer APIs (/v1/account, /v1/billing/history), admin APIs
+  (/v1/admin/login|mfa/enroll|mfa/verify|metrics|webhooks/health|subscriptions,
+  PATCH correction with AuditLog). Tests: test_totp.py, test_metrics.py.
+- [done] Customer dashboard: Overview, Subscription (with UPI re-authorization),
+  Billing History, Devices, Account.
+- [done] Admin dashboard: password + TOTP login, RBAC-gated, MRR/ARR/revenue per
+  currency, active subscriptions, webhook health, audit-logged manual
+  entitlement correction.
+- [todo] Customer login/registration flow (interim: dashboard accepts a
+  backend-minted bearer token in sessionStorage). Move sessions to httpOnly
+  cookies for production.
+- [todo] Admin bootstrap/seed script (create first admin user). Until then,
+  insert the row directly (see SETUP.md section 5).
+- [todo] Wire the Paddle checkout widget to the served client token; embed the
+  Paddle Customer Portal link where it covers an operation.
 
 ## Milestone 6 - Reliability + security hardening (spec parts 15, 16)
 - [todo] Dead-letter queue, scheduled reconciliation job, backups, monitoring/
