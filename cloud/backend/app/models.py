@@ -181,6 +181,22 @@ class Device(TimestampMixin, Base):
     )
 
 
+class DeviceActivation(TimestampMixin, Base):
+    """Append-only activation history for self-service display + abuse detection
+    (spec part 6)."""
+
+    __tablename__ = "device_activations"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    license_id: Mapped[str] = mapped_column(ForeignKey("licenses.id"), nullable=False)
+    device_id: Mapped[str | None] = mapped_column(ForeignKey("devices.id"))
+    install_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    # activated | deactivated | revoked | transferred
+    action: Mapped[str] = mapped_column(String(16), nullable=False)
+
+    __table_args__ = (Index("ix_device_activations_license", "license_id", "created_at"),)
+
+
 class WebhookEvent(TimestampMixin, Base):
     """Outbox for async, idempotent, order-tolerant processing (spec 9, 16)."""
 

@@ -50,13 +50,29 @@ Target of this scaffold.
 - [todo] Email notifications on renewal/failure/cancel.
 
 ## Milestone 3 - Licensing + device management (spec parts 5, 6, 12)
-- [partial] Token issuance tied to webhook-confirmed payment; offline lease
-  <=72h; revocation/renewal/expiry. Issuance service skeleton present.
-- [todo] Device register/activate/deactivate/transfer; per-plan limits (Pro 2 /
-  Power 5); random install ids; rate limits + abuse detection.
-- [todo] Rust GUI licensing client: fetch/cache token in Windows Credential
-  Manager/DPAPI, verify Ed25519 locally, enforce feature gates, offline lease.
-  New GUI module; extraction stays functional offline within the lease.
+- [done] Device service (app/services/devices.py): per-plan limits (Free 1 /
+  Pro 2 / Power 5) from the catalog, pure/tested activation decisions
+  (limit, idempotent reactivation, rate-limit/abuse), random install ids, and
+  DB orchestration for register/deactivate/list. Activation history table
+  (device_activations, migration 0003).
+- [done] Device endpoints (app/routers/devices.py): POST /v1/devices
+  (activate + issue the device-bound license token), GET /v1/devices (self
+  list), POST /v1/devices/{id}/deactivate. Token issued only for an entitled
+  subscription; device limit enforced before issuance.
+- [done] Rust licensing client crate (cloud/clients/zipagent-license): verifies
+  Ed25519 tokens offline against an embedded public key (key_id rotation),
+  device-bound online/offline entitlement with a hard 72h offline-lease cap, and
+  feature gating. Interop test verifies a token actually signed by the Python
+  backend; `cargo test` (6) + `cargo clippy -D warnings` clean. Standalone cargo
+  workspace, so it does not affect the main crates/* CI.
+- [todo] Wire the client into the Slint GUI (crates/gui): path dependency,
+  random install-id persistence, token storage in Windows Credential
+  Manager/DPAPI (new per-OS platform code), embed prod public key(s), online
+  refresh + offline lease, feature gates. Extraction stays functional offline.
+  (The stateful/risky integration step; see the crate README.)
+- [todo] Device transfer/replacement endpoint and admin revocation.
+- [blocked] Live issuance needs the webhook-confirmed subscription + signing
+  key (dev key works today; prod needs KMS).
 
 ## Milestone 4 - India UPI Autopay / RBI e-mandate (spec part 11) [blocked]
 - Verify CURRENT RBI + Paddle limits at implementation time (do not hardcode).
