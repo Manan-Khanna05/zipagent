@@ -32,13 +32,22 @@ Target of this scaffold.
 - [blocked] KMS-held signing key -> dev uses a locally generated dev key.
 
 ## Milestone 2 - Global pricing + lifecycle (spec parts 3, 10)
-- [partial] PricePreview integration + server-side geolocation -> localized
-  currency; manual country override; regional overrides (India/US) seeded.
-  Pricing service exists; live PricePreview call is stubbed pending keys.
-- [todo] Subscription lifecycle state machine: free/trialing/active/past_due/
-  paused/canceled/expired; renewals, grace, restrict, cancel-at-period-end.
-- [todo] Store billing currency + original price id per subscription; no silent
-  currency change at renewal.
+- [done] Subscription lifecycle state machine (app/services/lifecycle.py): pure,
+  tested transitions for free/trialing/active/past_due/paused/canceled/expired;
+  renewal extends period + clears grace; failed payment -> past_due with a
+  disclosed ~3-day grace then restrict (account kept); cancel keeps access to
+  period end then expires; pause/resume. `is_entitled` + `effective_status`.
+- [done] Reconciliation wired (app/services/webhooks.py) to drive lifecycle from
+  Paddle events, order-tolerant (occurred_at vs last_event_at), and to FREEZE
+  billing currency + original price id on first learn (no silent change at
+  renewal). grace_until persisted (migration 0002).
+- [done] PricePreview service (app/services/pricing_preview.py) + GET
+  /v1/pricing/preview: builds the request for wired price ids with an optional
+  country override, parses localized tax-correct totals. No client-side FX.
+- [blocked] Live PricePreview/reconcile require the sandbox keys + price ids.
+- [todo] Server-side geolocation (GeoIP) to auto-pick country; today uses the
+  explicit override and otherwise lets Paddle localize.
+- [todo] Email notifications on renewal/failure/cancel.
 
 ## Milestone 3 - Licensing + device management (spec parts 5, 6, 12)
 - [partial] Token issuance tied to webhook-confirmed payment; offline lease

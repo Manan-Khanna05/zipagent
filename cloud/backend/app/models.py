@@ -109,6 +109,8 @@ class Subscription(TimestampMixin, Base):
     paddle_price_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     billing_cycle: Mapped[str | None] = mapped_column(String(16), nullable=True)
     current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Disclosed grace deadline after a failed payment (spec 10); null otherwise.
+    grace_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # Authoritative-state ordering for out-of-order webhook reconciliation.
     last_event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
