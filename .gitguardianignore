@@ -1,0 +1,14 @@
+# GitGuardian scan ignore list (ggshield), narrowly scoped.
+#
+# cloud/clients/zipagent-license/tests/interop.rs embeds a licensing INTEROP
+# test vector, not a real credential:
+#   - an Ed25519 PUBLIC verification key (public by design), and
+#   - a license token whose payload is entirely placeholders
+#     (device_id=dev_test, license_id=lic_test, user_id=usr_test,
+#      subscription_id=sub_test).
+# The Ed25519 signing key that produced the token was generated ephemerally
+# when the vector was created and was never committed to this repository, so
+# there is nothing to rotate. GitGuardian's generic high-entropy detector
+# fires on the token's signature; this entry marks that single file as a known
+# false positive. Scope is intentionally one path so no other secret is masked.
+cloud/clients/zipagent-license/tests/interop.rs
