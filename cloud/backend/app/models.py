@@ -219,6 +219,9 @@ class WebhookEvent(TimestampMixin, Base):
     processed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_error: Mapped[str | None] = mapped_column(Text)
+    # Earliest time the worker should retry this event (exponential backoff);
+    # null means "eligible now" (spec 16).
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
         # Dedupe: a repeated Paddle event id is ignored (spec 9).

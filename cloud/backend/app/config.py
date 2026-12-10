@@ -41,6 +41,13 @@ class Settings(BaseSettings):
 
     cors_allowlist: str = "http://localhost:5173"
     rate_limit_per_minute: int = 60
+    # Reject bodies larger than this (spec 15). Paddle webhooks are small; a
+    # generous cap still blocks memory-exhaustion abuse.
+    max_body_bytes: int = 1_000_000
+
+    # Webhook worker: retry ceiling before an event becomes a dead-letter
+    # (spec 16). See app.services.reconcile.
+    webhook_max_attempts: int = 5
 
     geoip_db_path: str = ""
 
@@ -61,7 +68,10 @@ class Settings(BaseSettings):
 
     @property
     def is_prod(self) -> bool:
-        return self.env == "prod"
+        """Fail closed: anything that is not an explicit non-prod environment is
+        treated as production, so a typo like ``ZA_ENV=production`` or ``prd``
+        never silently disables the prod guards (CORS, error redaction, docs)."""
+        return self.env.strip().lower() not in {"dev", "test", "local", "ci"}
 
     @property
     def offline_lease_seconds_capped(self) -> int:

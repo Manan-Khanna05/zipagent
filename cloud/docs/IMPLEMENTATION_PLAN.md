@@ -129,9 +129,31 @@ RBAC, and per-currency metrics. Dashboard builds clean (`npm run build`); backen
   Paddle Customer Portal link where it covers an operation.
 
 ## Milestone 6 - Reliability + security hardening (spec parts 15, 16)
-- [todo] Dead-letter queue, scheduled reconciliation job, backups, monitoring/
-  alerting, secret rotation, dependency scanning, security headers, CORS
-  allowlist, rate limiting, production error redaction.
+Done 2026-12-10 for the in-code surface; infra/ops steps documented in
+cloud/docs/HARDENING.md. Backend 84 tests pass.
+- [done] Security headers incl. CSP + Permissions-Policy, 1 MB body-size limit,
+  per-IP fixed-window rate limiting (ZA_RATE_LIMIT_PER_MINUTE, /healthz exempt),
+  CORS exact-origin allowlist with a prod wildcard guard, and production error
+  redaction via a global exception handler (app/main.py, app/ratelimit.py,
+  app/errors.py). Tests: test_ratelimit.py, test_errors.py.
+- [done] Webhook dead-letter + retry worker (app/services/reconcile.py):
+  idempotent, order-tolerant, per-event SAVEPOINT isolation, FOR UPDATE SKIP
+  LOCKED claiming, exponential backoff via next_attempt_at (migration 0006),
+  dead-letter after ZA_WEBHOOK_MAX_ATTEMPTS, redacted last_error. Scheduled job:
+  python -m app.jobs.reconcile_job (disposes engine, non-zero exit on dead-letter).
+  Admin DLQ visibility + guarded replay: GET /v1/admin/webhooks/dead-letter
+  (paginated), POST /v1/admin/webhooks/{id}/reprocess (409 unless dead-lettered,
+  row-locked, audit-logged). Tests: test_reconcile.py.
+- [done] Review hardening (python + security reviewers): fail-closed is_prod,
+  prod startup guards (CORS wildcard + default JWT secret), docs disabled in
+  prod, security headers on 429/413/500, webhook rate-limit exemption + stale
+  bucket eviction + per-account admin-login throttle, capped webhook body read.
+  Reverse-proxy requirement (--proxy-headers) documented in HARDENING.md.
+  Tests: test_config.py. Full suite: 97 passed.
+- [todo] Infra/ops (environment-specific, see HARDENING.md): backups + restore
+  drills, monitoring/alerting (dead-letter > 0, unprocessed growth, 5xx, 429,
+  cron dead-man switch), secret rotation runbook, dependency scanning in CI
+  (pip-audit / npm audit / cargo audit), edge/shared-store rate limiting at scale.
 
 ## Milestone 7 - Testing + deployment + launch (spec parts 17, 20)
 - [todo] Full 25-scenario Paddle Sandbox integration suite + security suite.

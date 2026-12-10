@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import time
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +21,7 @@ from app.auth import require_admin
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import AuditLog, Payment, Subscription, User, WebhookEvent
+from app.ratelimit import FixedWindowRateLimiter
 from app.security import totp
 from app.services import lifecycle, metrics
 
@@ -28,6 +29,18 @@ router = APIRouter(prefix="/v1/admin", tags=["admin"])
 
 ISSUER_NAME = "ZipAgent"
 _BAD_CREDENTIALS = "invalid admin credentials"
+_DLQ_PAGE_MAX = 500
+
+# Per-account throttle on credential endpoints (spec 15), independent of the
+# per-IP middleware, to blunt password/TOTP brute force. Keyed by email.
+_LOGIN_LIMITER = FixedWindowRateLimiter(10, window_seconds=600)
+
+
+def _throttle_login(email: str) -> None:
+    if not _LOGIN_LIMITER.allow(f"admin-login:{email.strip().lower()}", time.time()):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "too many attempts; try again later"
+        )
 
 
 # --- request/response models ------------------------------------------------
@@ -69,6 +82,14 @@ class WebhookHealthOut(BaseModel):
     failed: int
 
 
+class DeadLetterOut(BaseModel):
+    id: str
+    paddle_event_id: str
+    event_type: str
+    attempts: int
+    last_error: str | None
+
+
 class AdminSubOut(BaseModel):
     id: str
     user_id: str
@@ -86,6 +107,7 @@ class CorrectRequest(BaseModel):
 
 
 async def _admin_by_credentials(session: AsyncSession, email: str, password: str) -> User:
+    _throttle_login(email)
     user = await session.scalar(
         select(User).where(User.email_normalized == email.strip().lower())
     )
@@ -193,6 +215,73 @@ async def webhook_health(
         or 0
     )
     return WebhookHealthOut(total=total, unprocessed=unprocessed, failed=failed)
+
+
+@router.get("/webhooks/dead-letter", response_model=list[DeadLetterOut])
+async def dead_letter_queue(
+    _admin: str = Depends(require_admin),
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    limit: int = Query(100, ge=1, le=_DLQ_PAGE_MAX),
+    offset: int = Query(0, ge=0),
+) -> list[DeadLetterOut]:
+    """Events that exhausted their retry budget and need an operator (spec 16)."""
+    rows = (
+        await session.scalars(
+            select(WebhookEvent)
+            .where(
+                WebhookEvent.processed.is_(False),
+                WebhookEvent.attempts >= settings.webhook_max_attempts,
+            )
+            .order_by(WebhookEvent.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+    return [
+        DeadLetterOut(
+            id=r.id,
+            paddle_event_id=r.paddle_event_id,
+            event_type=r.event_type,
+            attempts=r.attempts,
+            last_error=r.last_error,
+        )
+        for r in rows
+    ]
+
+
+@router.post("/webhooks/{event_id}/reprocess")
+async def reprocess_event(
+    event_id: str,
+    admin_id: str = Depends(require_admin),
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, str]:
+    """Reset a dead-lettered event's retry budget so the worker tries it again
+    (audit-logged). Reconciliation is idempotent, so a replay is safe.
+
+    Only a genuinely dead-lettered event may be reprocessed; the row is locked
+    so two concurrent calls cannot both requeue it."""
+    event = await session.get(WebhookEvent, event_id, with_for_update=True)
+    if event is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "event not found")
+    if event.processed or event.attempts < settings.webhook_max_attempts:
+        raise HTTPException(status.HTTP_409_CONFLICT, "event is not dead-lettered")
+    before = {"attempts": event.attempts, "processed": event.processed}
+    event.attempts = 0
+    event.processed = False
+    event.last_error = None
+    event.next_attempt_at = None
+    session.add(
+        AuditLog(
+            actor=admin_id,
+            action="webhook.reprocess",
+            target=event_id,
+            before=before,
+            after={"attempts": 0, "processed": False},
+        )
+    )
+    return {"status": "requeued"}
 
 
 @router.get("/subscriptions", response_model=list[AdminSubOut])

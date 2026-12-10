@@ -144,5 +144,9 @@ cd cloud/dashboard && npm run build                # dashboard type-check + buil
   `sessionStorage`).
 - Re-verify the UPI ceilings against current RBI rules and set `ZA_UPI_*` if they
   changed.
+- Work through the reliability + security runbook in
+  [HARDENING.md](HARDENING.md): run the reconciliation job on a timer
+  (`python -m app.jobs.reconcile_job`), set up backups, monitoring/alerting,
+  secret rotation, and dependency scanning.
 - Live Paddle sandbox integration + security e2e suites must pass before launch
   (milestone 7). This stack is **not** production-ready until then.

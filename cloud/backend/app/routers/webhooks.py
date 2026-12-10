@@ -31,7 +31,15 @@ async def paddle_webhook(
     settings: Settings = Depends(get_settings),
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, str]:
-    raw_body = await request.body()
+    # Read the raw body with a hard cap. This endpoint is unauthenticated until
+    # the signature check below, so bound the read to avoid a memory-exhaustion
+    # DoS from a large or chunked body (spec 15).
+    raw_body = b""
+    async for chunk in request.stream():
+        raw_body += chunk
+        if len(raw_body) > settings.max_body_bytes:
+            response.status_code = 413
+            return {"status": "too large"}
 
     try:
         verify_signature(
