@@ -586,9 +586,9 @@ fn walk(dir: &Path) -> Vec<std::path::PathBuf> {
 #[cfg(windows)]
 #[test]
 fn explorer_menu_points_at_the_gui_and_goes_away_cleanly() {
-    use zipagent_shell::{ACTIONS, unregister};
     use winreg::RegKey;
     use winreg::enums::HKEY_CURRENT_USER;
+    use zipagent_shell::{ACTIONS, unregister};
 
     let dirs = Dirs::current().unwrap();
     let gui = Path::new(r"C:\Program Files\Hatch Zip\zipagent-gui.exe");

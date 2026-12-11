@@ -5,11 +5,11 @@ use std::collections::VecDeque;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use slint::SharedString;
 use zipagent_core::engine::damaged_path;
 use zipagent_core::human;
 use zipagent_core::journal::{Damage, DamagedEntry};
 use zipagent_core::session::SpacePlan;
-use slint::SharedString;
 
 use crate::task::Task;
 use crate::{Messages, PlanView, TaskView};

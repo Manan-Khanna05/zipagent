@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime};
 
 use tempfile::TempDir;
 
-use common::{Node, assert_ok, extract, zipagent, manifest, sample, set_mtime};
+use common::{Node, assert_ok, extract, manifest, sample, set_mtime, zipagent};
 
 /// These runs keep the source, and say so every time.
 fn pack(args: &[&str], env: &[(&str, &str)]) -> std::process::Output {

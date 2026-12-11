@@ -15,6 +15,10 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use i_slint_backend_testing::{ElementHandle, TestingBackend, TestingBackendOptions};
+use slint::language::ColorScheme;
+use slint::platform::{Key, PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, LogicalSize, Model, Timer, TimerMode};
 use zipagent_core::session::{self, State};
 use zipagent_gui::args::{TaskArgs, TaskKind};
 use zipagent_gui::backend::Drops;
@@ -23,10 +27,6 @@ use zipagent_gui::{
     EntryRow, MainWindow, Mode, Palette, Phase, PlanView, Screen, TaskView, TaskWindow,
     main_window, task_window,
 };
-use i_slint_backend_testing::{ElementHandle, TestingBackend, TestingBackendOptions};
-use slint::language::ColorScheme;
-use slint::platform::{Key, PointerEventButton, WindowEvent};
-use slint::{ComponentHandle, LogicalSize, Model, Timer, TimerMode};
 
 const PASSWORD: &str = "open sesame";
 

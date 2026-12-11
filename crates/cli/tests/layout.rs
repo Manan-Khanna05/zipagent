@@ -10,10 +10,10 @@ use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
 
 use common::*;
-use zipagent_core::session;
 use tempfile::TempDir;
 use zip::CompressionMethod;
 use zip::write::{SimpleFileOptions, ZipWriter};
+use zipagent_core::session;
 
 fn stored() -> SimpleFileOptions {
     SimpleFileOptions::default().compression_method(CompressionMethod::Stored)

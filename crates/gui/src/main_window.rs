@@ -8,13 +8,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use slint::platform::{PointerEventButton, WindowEvent};
+use slint::winit_030::WinitWindowAccessor;
+use slint::{CloseRequestResponse, ComponentHandle, LogicalPosition, ModelRc, Timer, TimerMode};
 use zipagent_core::archive::storage::Reads;
 use zipagent_core::engine::Job;
 use zipagent_core::human;
 use zipagent_core::session::{self, Output, State, display_name};
-use slint::platform::{PointerEventButton, WindowEvent};
-use slint::winit_030::WinitWindowAccessor;
-use slint::{CloseRequestResponse, ComponentHandle, LogicalPosition, ModelRc, Timer, TimerMode};
 
 use crate::backend::Drops;
 use crate::drag::{self, Drag, Dragged};
