@@ -499,6 +499,20 @@ zipagent test game.7z    # read every file and verify its checksum, writing noth
 
 Plain tar has no checksums for file contents, so `test` on a tar only proves every file can be read in full.
 
+### Verify extracted files later with a manifest
+
+Extracting in place removes the archive, so afterwards there is nothing left to re-check the extracted files against. `manifest` records a SHA-256 and size for every file in a folder, and `verify-manifest` re-checks the folder against that record at any later time — on another day, on another machine, or after copying the files elsewhere.
+
+```sh
+zipagent extract game.zip                 # into ./game/, archive removed
+zipagent manifest game                    # writes game/zipagent-manifest.json
+zipagent verify-manifest game             # re-hashes every file; OK or lists changes
+```
+
+`manifest` walks the folder, hashes each file, and writes `zipagent-manifest.json` (the file itself, symbolic links and devices are not recorded). `--output <file>` writes it elsewhere, and `--json` prints it to standard output instead of writing a file. The manifest is plain JSON, so other tools can read it.
+
+`verify-manifest` re-hashes every file the manifest lists and reports the ones that changed or went missing; `--strict` also reports files present in the folder but not in the manifest. It exits `0` when the folder matches and `1` when it does not, so it can gate a script. `--manifest <file>` points at a manifest kept elsewhere, and `--json` emits the result as JSON.
+
 ### Pack a folder into a ZIP
 
 `pack` writes a new ZIP from a folder. Every run names one of two modes. `--keep-source` keeps the folder unchanged, so free space is required for the whole archive. `--remove-sources` removes each file once it is safely in the archive, for a folder there is no room to copy; see [Pack a folder there is no room to copy](#pack-a-folder-there-is-no-room-to-copy). Neither is a backup: an archive on the same disk as its files is one copy of them, and after `--remove-sources` it is the only copy.

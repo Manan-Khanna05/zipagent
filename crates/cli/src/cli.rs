@@ -491,6 +491,49 @@ pub enum Command {
     #[command(long_about = "Print the man page in roff format.\n\n\
         zipagent man > ~/.local/share/man/man1/zipagent.1")]
     Man,
+    /// Record a SHA-256 manifest of a folder's files
+    #[command(
+        long_about = "Record a SHA-256 manifest of every file in a folder.\n\n\
+            Writes zipagent-manifest.json into the folder (or to --output), listing each \
+            file's folder-relative path, its SHA-256 and its size. Because extracting in \
+            place removes the archive, a manifest taken right after extraction is the only \
+            way to re-check the extracted files against a known-good baseline later; \
+            verify-manifest does the checking. The manifest is plain JSON for other tools \
+            to read. Symbolic links, devices and the manifest file itself are not recorded."
+    )]
+    Manifest {
+        /// The folder to record
+        #[arg(value_name = "DIR")]
+        dir: PathBuf,
+        /// Where to write the manifest [default: <DIR>/zipagent-manifest.json]
+        #[arg(short, long, value_name = "FILE")]
+        output: Option<PathBuf>,
+        /// Print the manifest to standard output as JSON instead of writing a file
+        #[arg(long)]
+        json: bool,
+    },
+    /// Verify a folder against a SHA-256 manifest
+    #[command(
+        long_about = "Verify a folder against a SHA-256 manifest written by `manifest`.\n\n\
+            Re-hashes every file the manifest lists and reports the ones that changed or are \
+            missing. With --strict, files present in the folder but not in the manifest are \
+            reported too. Exits 0 when the folder matches the manifest and 1 when it does \
+            not, so it can gate a script."
+    )]
+    VerifyManifest {
+        /// The folder to check
+        #[arg(value_name = "DIR")]
+        dir: PathBuf,
+        /// The manifest file [default: <DIR>/zipagent-manifest.json]
+        #[arg(long, value_name = "FILE")]
+        manifest: Option<PathBuf>,
+        /// Also report files in the folder that the manifest does not list
+        #[arg(long)]
+        strict: bool,
+        /// Emit the result as JSON
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Args)]
