@@ -1,5 +1,6 @@
 mod cli;
 mod json;
+mod manifest;
 
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -414,7 +415,89 @@ fn run(mut command: Command) -> Result<u8> {
             clap_mangen::Man::new(Cli::command()).render(&mut io::stdout())?;
             Ok(0)
         }
+        Command::Manifest { dir, output, json } => manifest_cmd(&dir, output.as_deref(), json),
+        Command::VerifyManifest {
+            dir,
+            manifest,
+            strict,
+            json,
+        } => verify_manifest_cmd(&dir, manifest.as_deref(), strict, json),
     }
+}
+
+/// Writes a SHA-256 content manifest of `dir`.
+fn manifest_cmd(dir: &Path, output: Option<&Path>, as_json: bool) -> Result<u8> {
+    if !dir.is_dir() {
+        bail!("{} is not a folder", dir.display());
+    }
+    let out_path = output
+        .map(PathBuf::from)
+        .unwrap_or_else(|| dir.join(manifest::DEFAULT_NAME));
+    // Never record the manifest file itself, under either name.
+    let skip = vec![dir.join(manifest::DEFAULT_NAME), out_path.clone()];
+    let m = manifest::build(dir, &skip)?;
+    if as_json {
+        println!("{}", manifest::to_json(&m)?);
+    } else {
+        manifest::write(&m, &out_path)?;
+        say!(
+            "{GOOD}Wrote a manifest of {} files{GOOD:#} to {}",
+            m.files.len(),
+            out_path.display()
+        );
+    }
+    Ok(0)
+}
+
+/// Verifies `dir` against a SHA-256 manifest. Exits 1 when they differ.
+fn verify_manifest_cmd(
+    dir: &Path,
+    manifest_path: Option<&Path>,
+    strict: bool,
+    as_json: bool,
+) -> Result<u8> {
+    if !dir.is_dir() {
+        bail!("{} is not a folder", dir.display());
+    }
+    let mpath = manifest_path
+        .map(PathBuf::from)
+        .unwrap_or_else(|| dir.join(manifest::DEFAULT_NAME));
+    let m = manifest::read(&mpath)?;
+    // The manifest file itself is never counted as an extra file.
+    let skip = vec![dir.join(manifest::DEFAULT_NAME), mpath.clone()];
+    let report = manifest::verify(dir, &m, strict, &skip)?;
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+        return Ok(if report.is_clean() { 0 } else { EXIT_FAILURE });
+    }
+    if report.is_clean() {
+        say!(
+            "{GOOD}OK{GOOD:#} {} files match {}",
+            report.ok,
+            mpath.display()
+        );
+        return Ok(0);
+    }
+    let list = |label: &str, items: &[String]| {
+        if !items.is_empty() {
+            eprintln!("{ERROR}{} ({}):{ERROR:#}", label, items.len());
+            for p in items {
+                eprintln!("  {p}");
+            }
+        }
+    };
+    list("changed", &report.changed);
+    list("missing", &report.missing);
+    if strict {
+        list("not in the manifest", &report.extra);
+    }
+    let total = report.ok + report.changed.len() + report.missing.len();
+    eprintln!(
+        "{} of {total} files matched {}.",
+        report.ok,
+        mpath.display()
+    );
+    Ok(EXIT_FAILURE)
 }
 
 /// The archives as given, minus repeats. Volumes of one split set count
