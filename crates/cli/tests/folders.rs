@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use common::*;
-use zipagent_core::session;
 use tempfile::TempDir;
+use zipagent_core::session;
 
 fn when() -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(1_000_000_000)

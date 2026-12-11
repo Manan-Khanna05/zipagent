@@ -1,11 +1,11 @@
 //! Exercises the bundled catalog through the same Slint component as the app.
-use zipagent_gui::{MainWindow, Messages, Screen, backend::Drops, main_window, settings::Settings};
 use i_slint_backend_testing::{ElementHandle, TestingBackend, TestingBackendOptions};
 use slint::{ComponentHandle, Timer, TimerMode};
 use std::cell::Cell;
 use std::io::Write;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
+use zipagent_gui::{MainWindow, Messages, Screen, backend::Drops, main_window, settings::Settings};
 
 fn wait_until(what: &str, condition: impl Fn() -> bool + 'static) {
     let done = Rc::new(Cell::new(false));

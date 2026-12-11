@@ -8,13 +8,13 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use i_slint_backend_testing::{ElementHandle, TestingBackend, TestingBackendOptions};
+use slint::language::ColorScheme;
+use slint::{ComponentHandle, Model, Timer, TimerMode};
 use zipagent_gui::args::{TaskArgs, TaskKind};
 use zipagent_gui::backend::Drops;
 use zipagent_gui::settings::{AfterExtracting, Appearance, Destination, Existing, Settings};
 use zipagent_gui::{MainWindow, Palette, Screen, SettingsWindow, main_window, task_window};
-use i_slint_backend_testing::{ElementHandle, TestingBackend, TestingBackendOptions};
-use slint::language::ColorScheme;
-use slint::{ComponentHandle, Model, Timer, TimerMode};
 
 fn wait_until(what: &str, condition: impl Fn() -> bool + 'static) {
     let done = Rc::new(Cell::new(false));

@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Once;
 
 use common::*;
-use zipagent_core::session::{self, Output, State};
 use tempfile::TempDir;
+use zipagent_core::session::{self, Output, State};
 
 /// The records go where the binary's runs put theirs, so a run begun here
 /// resumes from the command line. Every test calls this before anything

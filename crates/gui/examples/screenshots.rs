@@ -27,6 +27,8 @@ use std::task::{Context as TaskContext, Poll};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
+use i_slint_backend_testing::ElementHandle;
+use slint::{ComponentHandle, LogicalSize, Timer};
 use zipagent_core::human;
 use zipagent_gui::args::{TaskArgs, TaskKind};
 use zipagent_gui::backend::{self, Drops};
@@ -34,8 +36,6 @@ use zipagent_gui::settings::{Appearance, Settings};
 use zipagent_gui::{
     MainWindow, Messages, Phase, Screen, TaskView, locale, main_window, task_window,
 };
-use i_slint_backend_testing::ElementHandle;
-use slint::{ComponentHandle, LogicalSize, Timer};
 
 /// The `min-width` and `min-height` in `ui/main-window.slint` and
 /// `ui/settings-window.slint`.
