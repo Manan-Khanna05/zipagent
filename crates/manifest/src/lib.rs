@@ -5,6 +5,9 @@
 //! so a manifest written right after extraction is the only way to re-check the
 //! output against a known-good baseline once the archive is gone. The manifest
 //! is plain JSON, so other tools can read it too.
+//!
+//! Shared by the `zipagent` CLI (`manifest` / `verify-manifest`) and the
+//! desktop app, so both produce and read the exact same format.
 
 use std::fs::{self, File};
 use std::io::Read;
@@ -288,7 +291,7 @@ mod tests {
         write_file(root, "data.txt", b"payload");
         let out = root.join(DEFAULT_NAME);
 
-        let manifest = build(root, &[out.clone()]).unwrap();
+        let manifest = build(root, std::slice::from_ref(&out)).unwrap();
         write(&manifest, &out).unwrap();
         assert!(out.is_file());
 

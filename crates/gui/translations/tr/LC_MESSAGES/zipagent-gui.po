@@ -672,3 +672,40 @@ msgstr "Verilerini sil ve devam et"
 
 msgid "Continue past damaged entries"
 msgstr "Hasarlı öğeleri atlayıp devam et"
+
+msgid "Tools"
+msgstr "Araçlar"
+
+msgid "Record folder manifest…"
+msgstr "Klasör manifesti oluştur…"
+
+msgid "Verify folder…"
+msgstr "Klasörü doğrula…"
+
+msgid "Choose a folder to record a manifest of"
+msgstr "Manifesti oluşturulacak klasörü seçin"
+
+msgid "Choose a folder to verify against its manifest"
+msgstr "Manifestine göre doğrulanacak klasörü seçin"
+
+msgid "Recorded a manifest of 1 file."
+msgid_plural "Recorded a manifest of {} files."
+msgstr[0] "1 dosyanın manifesti oluşturuldu."
+msgstr[1] "{} dosyanın manifesti oluşturuldu."
+
+msgid "Could not record the manifest: {}"
+msgstr "Manifest oluşturulamadı: {}"
+
+msgid "The folder matches its manifest: 1 file checked."
+msgid_plural "The folder matches its manifest: {} files checked."
+msgstr[0] "Klasör manifestiyle eşleşiyor: 1 dosya denetlendi."
+msgstr[1] "Klasör manifestiyle eşleşiyor: {} dosya denetlendi."
+
+msgid "The folder does not match its manifest: {} changed, {} missing, {} unexpected."
+msgstr "Klasör manifestiyle eşleşmiyor: {} değişti, {} eksik, {} beklenmedik."
+
+msgid "No zipagent-manifest.json in that folder. Record one first."
+msgstr "Bu klasörde zipagent-manifest.json yok. Önce bir tane oluşturun."
+
+msgid "Could not verify the folder: {}"
+msgstr "Klasör doğrulanamadı: {}"

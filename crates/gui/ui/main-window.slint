@@ -373,6 +373,8 @@ export component MainWindow inherits Window {
     callback about();
     callback check-for-updates();
     callback quit();
+    callback make-manifest();
+    callback verify-folder();
 
     title: root.screen == Screen.opened ? root.archive-name + " - ZipAgent" : "ZipAgent";
     preferred-width: 980px;
@@ -406,6 +408,21 @@ export component MainWindow inherits Window {
                 shortcut: @keys(Control + Q);
                 activated => {
                     root.quit();
+                }
+            }
+        }
+        Menu {
+            title: @tr("Tools");
+            MenuItem {
+                title: @tr("Record folder manifest…");
+                activated => {
+                    root.make-manifest();
+                }
+            }
+            MenuItem {
+                title: @tr("Verify folder…");
+                activated => {
+                    root.verify-folder();
                 }
             }
         }

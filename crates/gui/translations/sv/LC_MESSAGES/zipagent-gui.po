@@ -672,3 +672,40 @@ msgstr "Ta bort deras data och fortsätt"
 
 msgid "Continue past damaged entries"
 msgstr "Fortsätt förbi skadade poster"
+
+msgid "Tools"
+msgstr "Verktyg"
+
+msgid "Record folder manifest…"
+msgstr "Registrera mappmanifest…"
+
+msgid "Verify folder…"
+msgstr "Verifiera mapp…"
+
+msgid "Choose a folder to record a manifest of"
+msgstr "Välj en mapp att registrera ett manifest för"
+
+msgid "Choose a folder to verify against its manifest"
+msgstr "Välj en mapp att verifiera mot dess manifest"
+
+msgid "Recorded a manifest of 1 file."
+msgid_plural "Recorded a manifest of {} files."
+msgstr[0] "Registrerade ett manifest för 1 fil."
+msgstr[1] "Registrerade ett manifest för {} filer."
+
+msgid "Could not record the manifest: {}"
+msgstr "Det gick inte att registrera manifestet: {}"
+
+msgid "The folder matches its manifest: 1 file checked."
+msgid_plural "The folder matches its manifest: {} files checked."
+msgstr[0] "Mappen matchar sitt manifest: 1 fil kontrollerad."
+msgstr[1] "Mappen matchar sitt manifest: {} filer kontrollerade."
+
+msgid "The folder does not match its manifest: {} changed, {} missing, {} unexpected."
+msgstr "Mappen matchar inte sitt manifest: {} ändrade, {} saknade, {} oväntade."
+
+msgid "No zipagent-manifest.json in that folder. Record one first."
+msgstr "Ingen zipagent-manifest.json i den mappen. Registrera en först."
+
+msgid "Could not verify the folder: {}"
+msgstr "Det gick inte att verifiera mappen: {}"

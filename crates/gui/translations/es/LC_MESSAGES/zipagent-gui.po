@@ -672,3 +672,40 @@ msgstr "Eliminar sus datos y continuar"
 
 msgid "Continue past damaged entries"
 msgstr "Continuar sin las entradas dañadas"
+
+msgid "Tools"
+msgstr "Herramientas"
+
+msgid "Record folder manifest…"
+msgstr "Registrar manifiesto de la carpeta…"
+
+msgid "Verify folder…"
+msgstr "Verificar carpeta…"
+
+msgid "Choose a folder to record a manifest of"
+msgstr "Elige una carpeta de la que registrar un manifiesto"
+
+msgid "Choose a folder to verify against its manifest"
+msgstr "Elige una carpeta para verificar con su manifiesto"
+
+msgid "Recorded a manifest of 1 file."
+msgid_plural "Recorded a manifest of {} files."
+msgstr[0] "Se registró un manifiesto de 1 archivo."
+msgstr[1] "Se registró un manifiesto de {} archivos."
+
+msgid "Could not record the manifest: {}"
+msgstr "No se pudo registrar el manifiesto: {}"
+
+msgid "The folder matches its manifest: 1 file checked."
+msgid_plural "The folder matches its manifest: {} files checked."
+msgstr[0] "La carpeta coincide con su manifiesto: 1 archivo comprobado."
+msgstr[1] "La carpeta coincide con su manifiesto: {} archivos comprobados."
+
+msgid "The folder does not match its manifest: {} changed, {} missing, {} unexpected."
+msgstr "La carpeta no coincide con su manifiesto: {} cambiados, {} ausentes, {} inesperados."
+
+msgid "No zipagent-manifest.json in that folder. Record one first."
+msgstr "No hay zipagent-manifest.json en esa carpeta. Registra uno primero."
+
+msgid "Could not verify the folder: {}"
+msgstr "No se pudo verificar la carpeta: {}"

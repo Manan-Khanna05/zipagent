@@ -1,7 +1,7 @@
 //! Check Slint's automatic locale selection in fresh processes on Linux.
 //! Windows and macOS read the system settings rather than these variables.
-use zipagent_gui::MainWindow;
 use i_slint_backend_testing::{TestingBackend, TestingBackendOptions};
+use zipagent_gui::MainWindow;
 
 #[test]
 fn system_locale_selects_hindi_or_falls_back_to_english() {

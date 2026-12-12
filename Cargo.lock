@@ -6524,7 +6524,7 @@ dependencies = [
 
 [[package]]
 name = "zipagent"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "anstream",
  "anstyle",
@@ -6548,12 +6548,13 @@ dependencies = [
  "winresource",
  "zip",
  "zipagent-core",
+ "zipagent-manifest",
  "zstd",
 ]
 
 [[package]]
 name = "zipagent-core"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "aes",
  "anyhow",
@@ -6582,7 +6583,7 @@ dependencies = [
 
 [[package]]
 name = "zipagent-gui"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -6605,12 +6606,24 @@ dependencies = [
  "winresource",
  "zip",
  "zipagent-core",
+ "zipagent-manifest",
  "zipagent-shell",
 ]
 
 [[package]]
+name = "zipagent-manifest"
+version = "0.1.16"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
 name = "zipagent-shell"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "anyhow",
  "tempfile",

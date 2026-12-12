@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 
 use tempfile::TempDir;
 
-use common::{Node, assert_ok, extract, zipagent, manifest, sample, state_dir};
+use common::{Node, assert_ok, extract, manifest, sample, state_dir, zipagent};
 
 fn s(p: &Path) -> &str {
     p.to_str().unwrap()

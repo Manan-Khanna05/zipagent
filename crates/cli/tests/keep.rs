@@ -11,10 +11,10 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 
 use common::*;
+use tempfile::TempDir;
 use zipagent_core::engine::Job;
 use zipagent_core::human;
 use zipagent_core::session;
-use tempfile::TempDir;
 
 /// Shrinks the step between `.tar.gz` resume points to 1 MiB, so the 3 MB
 /// file in the sample crosses a few.

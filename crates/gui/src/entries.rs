@@ -4,10 +4,10 @@
 //! chosen for "Extract selected…", which extracts only those.
 
 use crate::EntryRow;
-use zipagent_core::{archive::Kind, engine::Job, human};
 use slint::{Model, ModelNotify, ModelTracker};
 use std::cell::RefCell;
 use std::collections::HashMap;
+use zipagent_core::{archive::Kind, engine::Job, human};
 
 pub struct Entry {
     path: Box<str>,

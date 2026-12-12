@@ -10,14 +10,14 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use zipagent_gui::args::{TaskArgs, TaskKind};
-use zipagent_gui::settings::Settings;
-use zipagent_gui::{MainWindow, Messages, Palette, Phase, task_window};
 use i_slint_backend_testing::{ElementHandle, TestingBackend, TestingBackendOptions};
 use slint::language::ColorScheme;
 use slint::{ComponentHandle, LogicalSize};
 use slint::{Timer, TimerMode};
 use std::cell::Cell;
+use zipagent_gui::args::{TaskArgs, TaskKind};
+use zipagent_gui::settings::Settings;
+use zipagent_gui::{MainWindow, Messages, Palette, Phase, task_window};
 
 fn wait_until(what: &str, done: impl Fn() -> bool + 'static) {
     let ok = Rc::new(Cell::new(false));
