@@ -513,6 +513,8 @@ zipagent verify-manifest game             # re-hashes every file; OK or lists ch
 
 `verify-manifest` re-hashes every file the manifest lists and reports the ones that changed or went missing; `--strict` also reports files present in the folder but not in the manifest. It exits `0` when the folder matches and `1` when it does not, so it can gate a script. `--manifest <file>` points at a manifest kept elsewhere, and `--json` emits the result as JSON.
 
+The desktop app has the same feature under its **Tools** menu: **Record folder manifest…** picks a folder and writes its `zipagent-manifest.json`, and **Verify folder…** re-checks a folder against the manifest inside it (strict). The result shows in the window: a green confirmation when the folder matches, or a warning naming how many files changed, went missing, or were unexpected. The app and the command write and read the exact same format, so a manifest made by one is verified by the other.
+
 ### Pack a folder into a ZIP
 
 `pack` writes a new ZIP from a folder. Every run names one of two modes. `--keep-source` keeps the folder unchanged, so free space is required for the whole archive. `--remove-sources` removes each file once it is safely in the archive, for a folder there is no room to copy; see [Pack a folder there is no room to copy](#pack-a-folder-there-is-no-room-to-copy). Neither is a backup: an archive on the same disk as its files is one copy of them, and after `--remove-sources` it is the only copy.

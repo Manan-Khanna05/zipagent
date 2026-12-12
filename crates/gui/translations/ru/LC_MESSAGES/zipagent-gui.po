@@ -685,3 +685,42 @@ msgstr "Удалить их данные и продолжить"
 
 msgid "Continue past damaged entries"
 msgstr "Продолжить, пропуская повреждённые"
+
+msgid "Tools"
+msgstr "Инструменты"
+
+msgid "Record folder manifest…"
+msgstr "Записать манифест папки…"
+
+msgid "Verify folder…"
+msgstr "Проверить папку…"
+
+msgid "Choose a folder to record a manifest of"
+msgstr "Выберите папку, для которой записать манифест"
+
+msgid "Choose a folder to verify against its manifest"
+msgstr "Выберите папку для проверки по её манифесту"
+
+msgid "Recorded a manifest of 1 file."
+msgid_plural "Recorded a manifest of {} files."
+msgstr[0] "Записан манифест: {} файл."
+msgstr[1] "Записан манифест: {} файла."
+msgstr[2] "Записан манифест: {} файлов."
+
+msgid "Could not record the manifest: {}"
+msgstr "Не удалось записать манифест: {}"
+
+msgid "The folder matches its manifest: 1 file checked."
+msgid_plural "The folder matches its manifest: {} files checked."
+msgstr[0] "Папка соответствует манифесту: проверен {} файл."
+msgstr[1] "Папка соответствует манифесту: проверено {} файла."
+msgstr[2] "Папка соответствует манифесту: проверено {} файлов."
+
+msgid "The folder does not match its manifest: {} changed, {} missing, {} unexpected."
+msgstr "Папка не соответствует манифесту: изменено — {}, отсутствует — {}, лишних — {}."
+
+msgid "No zipagent-manifest.json in that folder. Record one first."
+msgstr "В этой папке нет zipagent-manifest.json. Сначала запишите его."
+
+msgid "Could not verify the folder: {}"
+msgstr "Не удалось проверить папку: {}"

@@ -1,0 +1,20 @@
+[package]
+name = "zipagent-manifest"
+description = "Content-integrity manifests for ZipAgent: SHA-256 a folder's files and verify them later."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# SHA-256 for the content-integrity manifest (manifest / verify-manifest).
+sha2 = "0.11.1"
+
+[dev-dependencies]
+tempfile.workspace = true

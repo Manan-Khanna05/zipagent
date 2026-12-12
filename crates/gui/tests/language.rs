@@ -1,8 +1,5 @@
 //! The language in the Settings window, through the same callbacks its
 //! controls call.
-use zipagent_gui::{
-    MainWindow, Screen, SettingsWindow, backend::Drops, main_window, settings::Settings,
-};
 use i_slint_backend_testing::{TestingBackend, TestingBackendOptions};
 use slint::{ComponentHandle, Model, Timer, TimerMode};
 use std::cell::Cell;
@@ -10,6 +7,9 @@ use std::io::Write;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
+use zipagent_gui::{
+    MainWindow, Screen, SettingsWindow, backend::Drops, main_window, settings::Settings,
+};
 
 fn wait_until(what: &str, condition: impl Fn() -> bool + 'static) {
     let done = Rc::new(Cell::new(false));

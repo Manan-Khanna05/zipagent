@@ -1,12 +1,12 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/cli", "crates/shell", "crates/gui"]
+members = ["crates/core", "crates/manifest", "crates/cli", "crates/shell", "crates/gui"]
 # The fuzz targets are their own workspace, built with nightly and cargo-fuzz.
 # So is the Android storage probe, a measuring tool that needs the NDK.
 exclude = ["fuzz", "android/probe/native"]
 
 [workspace.package]
-version = "0.1.15"
+version = "0.1.16"
 edition = "2024"
 # sevenz-rust2 needs 1.93.
 rust-version = "1.93"
@@ -15,7 +15,8 @@ repository = "https://github.com/Manan-Khanna05/zipagent"
 homepage = "https://zipagent.dev"
 
 [workspace.dependencies]
-zipagent-core = { path = "crates/core", version = "0.1.15" }
+zipagent-core = { path = "crates/core", version = "0.1.16" }
+zipagent-manifest = { path = "crates/manifest", version = "0.1.16" }
 anyhow = "1.0.104"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

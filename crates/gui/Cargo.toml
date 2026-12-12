@@ -11,6 +11,7 @@ publish = false
 
 [dependencies]
 zipagent-core.workspace = true
+zipagent-manifest.workspace = true
 zipagent-shell = { path = "../shell" }
 anyhow.workspace = true
 clap = { version = "4", features = ["derive"] }

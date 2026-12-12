@@ -659,3 +659,38 @@ msgstr "移除其数据并继续"
 
 msgid "Continue past damaged entries"
 msgstr "跳过损坏的条目并继续"
+
+msgid "Tools"
+msgstr "工具"
+
+msgid "Record folder manifest…"
+msgstr "记录文件夹清单…"
+
+msgid "Verify folder…"
+msgstr "校验文件夹…"
+
+msgid "Choose a folder to record a manifest of"
+msgstr "选择要记录清单的文件夹"
+
+msgid "Choose a folder to verify against its manifest"
+msgstr "选择要对照其清单进行校验的文件夹"
+
+msgid "Recorded a manifest of 1 file."
+msgid_plural "Recorded a manifest of {} files."
+msgstr[0] "已记录 {} 个文件的清单。"
+
+msgid "Could not record the manifest: {}"
+msgstr "无法记录清单：{}"
+
+msgid "The folder matches its manifest: 1 file checked."
+msgid_plural "The folder matches its manifest: {} files checked."
+msgstr[0] "文件夹与其清单一致：已校验 {} 个文件。"
+
+msgid "The folder does not match its manifest: {} changed, {} missing, {} unexpected."
+msgstr "文件夹与其清单不一致：{} 个已更改，{} 个缺失，{} 个多余。"
+
+msgid "No zipagent-manifest.json in that folder. Record one first."
+msgstr "该文件夹中没有 zipagent-manifest.json。请先记录一个。"
+
+msgid "Could not verify the folder: {}"
+msgstr "无法校验文件夹：{}"

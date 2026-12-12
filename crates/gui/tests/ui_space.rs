@@ -13,14 +13,14 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use i_slint_backend_testing::{TestingBackend, TestingBackendOptions};
+use slint::language::ColorScheme;
+use slint::{ComponentHandle, LogicalSize, Timer, TimerMode};
 use zipagent_core::engine::Job;
 use zipagent_core::{human, session};
 use zipagent_gui::backend::Drops;
 use zipagent_gui::settings::Settings;
 use zipagent_gui::{MainWindow, Palette, Phase, Screen, main_window};
-use i_slint_backend_testing::{TestingBackend, TestingBackendOptions};
-use slint::language::ColorScheme;
-use slint::{ComponentHandle, LogicalSize, Timer, TimerMode};
 
 /// Data that doesn't compress, stored: the archive is as big as what it
 /// holds, so removing it during extraction saves nearly all of it.

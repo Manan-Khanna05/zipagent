@@ -1,11 +1,11 @@
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use zipagent_core::archive::{BlockRestarts, Item, Kind, Restarts, Unmapped};
-use zipagent_core::journal::{Damage, DamagedEntry};
 use serde::Serialize;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
+use zipagent_core::archive::{BlockRestarts, Item, Kind, Restarts, Unmapped};
+use zipagent_core::journal::{Damage, DamagedEntry};
 
 pub const VERSION: u8 = 1;
 

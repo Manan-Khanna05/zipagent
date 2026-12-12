@@ -8,13 +8,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use slint::platform::{PointerEventButton, WindowEvent};
+use slint::winit_030::WinitWindowAccessor;
+use slint::{CloseRequestResponse, ComponentHandle, LogicalPosition, ModelRc, Timer, TimerMode};
 use zipagent_core::archive::storage::Reads;
 use zipagent_core::engine::Job;
 use zipagent_core::human;
 use zipagent_core::session::{self, Output, State, display_name};
-use slint::platform::{PointerEventButton, WindowEvent};
-use slint::winit_030::WinitWindowAccessor;
-use slint::{CloseRequestResponse, ComponentHandle, LogicalPosition, ModelRc, Timer, TimerMode};
+use zipagent_manifest as manifest;
 
 use crate::backend::Drops;
 use crate::drag::{self, Drag, Dragged};
@@ -29,6 +30,73 @@ use crate::{
     AboutWindow, MainWindow, Messages, Mode, Palette, Phase, PlanView, Screen, SettingsWindow,
     TaskView, Theme, locale, platform, shell,
 };
+
+/// What a Tools ▸ manifest action produced. Computed off the UI thread, then
+/// formatted into a notice on the UI thread, where the translated `Messages`
+/// catalog lives.
+enum ManifestOutcome {
+    /// A manifest of this many files was written.
+    Recorded(usize),
+    /// Building or writing the manifest failed.
+    RecordFailed(String),
+    /// Verification passed; this many files matched.
+    Clean(usize),
+    /// Verification found differences.
+    Mismatch {
+        changed: usize,
+        missing: usize,
+        extra: usize,
+    },
+    /// The folder has no manifest to verify against.
+    NoManifest,
+    /// Reading or verifying the manifest failed.
+    VerifyFailed(String),
+}
+
+/// Shows a manifest action's outcome in the window's notice bar. Safe to call
+/// from any thread; the message is built on the UI thread.
+fn show_manifest_outcome(outcome: ManifestOutcome) {
+    let _ = slint::invoke_from_event_loop(move || {
+        let Some(app) = APP.with(|a| a.borrow().clone()) else {
+            return;
+        };
+        let ui = app.ui();
+        let msgs = ui.global::<Messages>();
+        let (text, bad) = match outcome {
+            ManifestOutcome::Recorded(n) => (
+                msgs.invoke_manifest_written(n as i32, n.to_string().into())
+                    .to_string(),
+                false,
+            ),
+            ManifestOutcome::RecordFailed(reason) => {
+                (msgs.invoke_manifest_failed(reason.into()).to_string(), true)
+            }
+            ManifestOutcome::Clean(n) => (
+                msgs.invoke_verify_clean(n as i32, n.to_string().into())
+                    .to_string(),
+                false,
+            ),
+            ManifestOutcome::Mismatch {
+                changed,
+                missing,
+                extra,
+            } => (
+                msgs.invoke_verify_problems(
+                    changed.to_string().into(),
+                    missing.to_string().into(),
+                    extra.to_string().into(),
+                )
+                .to_string(),
+                true,
+            ),
+            ManifestOutcome::NoManifest => (msgs.invoke_verify_no_manifest().to_string(), true),
+            ManifestOutcome::VerifyFailed(reason) => {
+                (msgs.invoke_verify_failed(reason.into()).to_string(), true)
+            }
+        };
+        app.notify(&text, bad);
+    });
+}
 
 const REPO: &str = "https://github.com/Manan-Khanna05/zipagent";
 /// What the Open dialog offers. `.r00` is the second volume of an old-style
@@ -583,6 +651,10 @@ fn wire(ui: &MainWindow, app: &Rc<App>) {
     });
     let a = app.clone();
     ui.on_open_settings(move || a.show_settings());
+    let a = app.clone();
+    ui.on_make_manifest(move || a.make_manifest());
+    let a = app.clone();
+    ui.on_verify_folder(move || a.verify_folder());
     let a = app.clone();
     ui.on_give_back(move || a.give_back());
     let a = app.clone();
@@ -1327,6 +1399,74 @@ impl App {
                     ui.set_notice("".into());
                 }
             });
+    }
+
+    /// Tools ▸ Record folder manifest…: picks a folder and writes a SHA-256
+    /// manifest of it (the same format the `manifest` command produces),
+    /// hashing off the UI thread.
+    fn make_manifest(&self) {
+        let ui = self.ui();
+        let dialog = rfd::AsyncFileDialog::new()
+            .set_title(ui.global::<Messages>().invoke_manifest_title().as_str())
+            .set_parent(&ui.window().window_handle());
+        let _ = slint::spawn_local(async move {
+            let Some(folder) = dialog.pick_folder().await else {
+                return;
+            };
+            let dir = folder.path().to_path_buf();
+            std::thread::spawn(move || {
+                let out = dir.join(manifest::DEFAULT_NAME);
+                // Never record the manifest file itself.
+                let skip = [out.clone()];
+                let outcome = match manifest::build(&dir, &skip) {
+                    Ok(m) => {
+                        let count = m.files.len();
+                        match manifest::write(&m, &out) {
+                            Ok(()) => ManifestOutcome::Recorded(count),
+                            Err(e) => ManifestOutcome::RecordFailed(format!("{e:#}")),
+                        }
+                    }
+                    Err(e) => ManifestOutcome::RecordFailed(format!("{e:#}")),
+                };
+                show_manifest_outcome(outcome);
+            });
+        });
+    }
+
+    /// Tools ▸ Verify folder…: picks a folder and checks it against the
+    /// `zipagent-manifest.json` inside it (strict, like `verify-manifest`),
+    /// hashing off the UI thread.
+    fn verify_folder(&self) {
+        let ui = self.ui();
+        let dialog = rfd::AsyncFileDialog::new()
+            .set_title(ui.global::<Messages>().invoke_verify_title().as_str())
+            .set_parent(&ui.window().window_handle());
+        let _ = slint::spawn_local(async move {
+            let Some(folder) = dialog.pick_folder().await else {
+                return;
+            };
+            let dir = folder.path().to_path_buf();
+            std::thread::spawn(move || {
+                let mpath = dir.join(manifest::DEFAULT_NAME);
+                let skip = [mpath.clone()];
+                let outcome = if !mpath.is_file() {
+                    ManifestOutcome::NoManifest
+                } else {
+                    match manifest::read(&mpath)
+                        .and_then(|m| manifest::verify(&dir, &m, true, &skip))
+                    {
+                        Ok(report) if report.is_clean() => ManifestOutcome::Clean(report.ok),
+                        Ok(report) => ManifestOutcome::Mismatch {
+                            changed: report.changed.len(),
+                            missing: report.missing.len(),
+                            extra: report.extra.len(),
+                        },
+                        Err(e) => ManifestOutcome::VerifyFailed(format!("{e:#}")),
+                    }
+                };
+                show_manifest_outcome(outcome);
+            });
+        });
     }
 
     fn pick_archive(&self) {

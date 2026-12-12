@@ -110,4 +110,15 @@ export global Messages {
         if (kind == 3) { return @tr("{}: {} of {} saved as {}, where its data stopped decoding.", path, saved, size, saved-as); }
         return @tr("{}: {} saved as {}, but its data did not decode cleanly to the end.", path, saved, saved-as);
     }
+
+    // Folder content-integrity manifest (Tools menu). Mirrors the CLI's
+    // `manifest` and `verify-manifest`, so the app and the command agree.
+    public function manifest-title() -> string { return @tr("Choose a folder to record a manifest of"); }
+    public function verify-title() -> string { return @tr("Choose a folder to verify against its manifest"); }
+    public function manifest-written(n: int, count: string) -> string { return @tr("Recorded a manifest of 1 file." | "Recorded a manifest of {} files." % n, count); }
+    public function manifest-failed(reason: string) -> string { return @tr("Could not record the manifest: {}", reason); }
+    public function verify-clean(n: int, count: string) -> string { return @tr("The folder matches its manifest: 1 file checked." | "The folder matches its manifest: {} files checked." % n, count); }
+    public function verify-problems(changed: string, missing: string, extra: string) -> string { return @tr("The folder does not match its manifest: {} changed, {} missing, {} unexpected.", changed, missing, extra); }
+    public function verify-no-manifest() -> string { return @tr("No zipagent-manifest.json in that folder. Record one first."); }
+    public function verify-failed(reason: string) -> string { return @tr("Could not verify the folder: {}", reason); }
 }

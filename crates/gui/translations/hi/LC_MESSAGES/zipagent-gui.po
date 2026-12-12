@@ -672,3 +672,40 @@ msgstr "उनका डेटा हटाएँ और जारी रखे�
 
 msgid "Continue past damaged entries"
 msgstr "क्षतिग्रस्त प्रविष्टियों को छोड़कर जारी रखें"
+
+msgid "Tools"
+msgstr "उपकरण"
+
+msgid "Record folder manifest…"
+msgstr "फ़ोल्डर का मेनिफ़ेस्ट रिकॉर्ड करें…"
+
+msgid "Verify folder…"
+msgstr "फ़ोल्डर सत्यापित करें…"
+
+msgid "Choose a folder to record a manifest of"
+msgstr "वह फ़ोल्डर चुनें जिसका मेनिफ़ेस्ट रिकॉर्ड करना है"
+
+msgid "Choose a folder to verify against its manifest"
+msgstr "अपने मेनिफ़ेस्ट से सत्यापित करने के लिए फ़ोल्डर चुनें"
+
+msgid "Recorded a manifest of 1 file."
+msgid_plural "Recorded a manifest of {} files."
+msgstr[0] "1 फ़ाइल का मेनिफ़ेस्ट रिकॉर्ड किया गया।"
+msgstr[1] "{} फ़ाइलों का मेनिफ़ेस्ट रिकॉर्ड किया गया।"
+
+msgid "Could not record the manifest: {}"
+msgstr "मेनिफ़ेस्ट रिकॉर्ड नहीं किया जा सका: {}"
+
+msgid "The folder matches its manifest: 1 file checked."
+msgid_plural "The folder matches its manifest: {} files checked."
+msgstr[0] "फ़ोल्डर अपने मेनिफ़ेस्ट से मेल खाता है: 1 फ़ाइल जाँची गई।"
+msgstr[1] "फ़ोल्डर अपने मेनिफ़ेस्ट से मेल खाता है: {} फ़ाइलें जाँची गईं।"
+
+msgid "The folder does not match its manifest: {} changed, {} missing, {} unexpected."
+msgstr "फ़ोल्डर अपने मेनिफ़ेस्ट से मेल नहीं खाता: {} बदली, {} गायब, {} अप्रत्याशित।"
+
+msgid "No zipagent-manifest.json in that folder. Record one first."
+msgstr "उस फ़ोल्डर में zipagent-manifest.json नहीं है। पहले एक रिकॉर्ड करें।"
+
+msgid "Could not verify the folder: {}"
+msgstr "फ़ोल्डर सत्यापित नहीं किया जा सका: {}"

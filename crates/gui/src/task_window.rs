@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use anyhow::Result;
-use zipagent_core::session::{self, Output};
 use slint::{CloseRequestResponse, ComponentHandle};
+use zipagent_core::session::{self, Output};
 
 use crate::args::{TaskArgs, TaskKind};
 use crate::runner::Runner;

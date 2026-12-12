@@ -1,6 +1,7 @@
 mod cli;
 mod json;
-mod manifest;
+
+use zipagent_manifest as manifest;
 
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
